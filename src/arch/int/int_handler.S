@@ -61,7 +61,7 @@ int_handler:
 	push %rsi
 	//push $0x202 // TODO a better way!
 	push $GDT_USER_CODE
-	push %rdi
+	push %rdi // rip
 
 	mov intf_off+0x70(%rbx), %r15
 	mov intf_off+0x68(%rbx), %r14
