@@ -2,6 +2,7 @@
 #define ARCH_AMD64_VMM
 #include <stdint.h>
 #include <stdbool.h>
+#include "util/alias.h"
 
 #define SET_P    1ULL
 #define SET_RW  (1ULL << 1)
@@ -17,13 +18,13 @@
 
 
 //static uint64_t *pml4;
-void vmm_map(void *addr);
+void vmm_map(virt_array pgd, virt_t addr, ushort flags);
 
 bool vmm_init();
 
 // TODO a better vmm_free
-void vmm_free(void *addr);
-extern uint64_t *g_pml4;
-
+void vmm_free(void *addr, virt_array pgd);
+// paging global dir, linux kernel uses that convention btw
+extern uint64_t *g_kernel_pgd;
 
 #endif // ARCH_AMD64_VMM

@@ -1,5 +1,6 @@
 #include "arch/vmm.h"
 #include "pmm.h"
+#include "sched/proc.h"
 
 // TODO: a better allocation function!
 
@@ -18,7 +19,7 @@ virt_t kmalloc(size_t size)
 			g_page_offset += size;
 		} else if ((uintptr_t)(g_page_offset + size) >= PAGE_SIZE) {
 			g_page_base += PAGE_SIZE;
-			vmm_map(g_page_base);
+			vmm_map(g_kernel_pgd, g_page_base, 0);
 			g_page_offset = (virt_t)size;
 		}
 		return ((uintptr_t)g_page_base + alloc_offset);
@@ -26,7 +27,7 @@ virt_t kmalloc(size_t size)
 
 		virt_t base_alloc = g_page_base + PAGE_SIZE;
 		virt_t i; for (i = 0; i < (virt_t)size; i += PAGE_SIZE) {
-			vmm_map((uintptr_t)base_alloc + i);	
+			vmm_map(g_kernel_pgd, (virt_t)((uintptr_t)base_alloc + i), 0);
 		}
 		g_page_base += (uintptr_t)i;
 		if (size % PAGE_SIZE == 0)
@@ -44,7 +45,8 @@ void kfree(virt_t addr)
 virt_t vmalloc(size_t size)
 {
 	return kmalloc(size);
-};
+}
+
 void vfree(virt_t addr)
 {
 	return;
@@ -61,15 +63,17 @@ virt_t usr_kmalloc(size_t size)
 			g_usr_page_offset += size;
 		} else if ((uintptr_t)(g_usr_page_offset + size) >= PAGE_SIZE) {
 			g_usr_page_base += PAGE_SIZE;
-			vmm_map(g_usr_page_base);
+			virt_array pgd = current_proc ? phy_to_virt(current_proc->ctx.cr3) : g_kernel_pgd;
+			vmm_map(pgd, g_usr_page_base, SET_US);
 			g_usr_page_offset = (virt_t)size;
 		}
 		return ((uintptr_t)g_usr_page_base + alloc_offset);
 	} else {
 
 		virt_t base_alloc = g_usr_page_base + PAGE_SIZE;
+		virt_array pgd = current_proc ? phy_to_virt(current_proc->ctx.cr3) : g_kernel_pgd;
 		virt_t i; for (i = 0; i < (virt_t)size; i += PAGE_SIZE) {
-			vmm_map((uintptr_t)base_alloc + i);	
+			vmm_map(pgd, (virt_t)((uintptr_t)base_alloc + i), SET_US);
 		}
 		g_usr_page_base += (uintptr_t)i;
 		if (size % PAGE_SIZE == 0)

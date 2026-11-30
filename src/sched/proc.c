@@ -19,6 +19,8 @@ void proc_suspend(ushort id) { return proc_suspend_inline(id); }
 void proc_switch(struct int_frame *intf, ushort id_next) { return proc_switch_inline(intf, id_next); }
 struct proc proc_inst(state_t state, virt_t ptr, size_t stack_size) { return proc_inst_inline(state, ptr, stack_size); }
 
+struct proc *current_proc = NULL;
+
 void proc_tmp_setup()
 {
 	current_proc = proc_create(&foo, 5000, 5000);

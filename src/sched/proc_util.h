@@ -1,3 +1,6 @@
+#ifndef SCHED_PROC_UTIL_H
+#define SCHED_PROC_UTIL_H
+
 #include "mem/pmm.h"
 #include "mem/kmalloc.h"
 #include "util/alias.h"
@@ -14,7 +17,6 @@ static void hash_table_id_insert(struct proc *proc);
 static struct proc *proc_hash_table[PROC_HASH_TABLE_SIZE];
 
 static ushort id_count = 0;
-static struct proc *current_proc = NULL;
 
 #define GOLDEN_RATIO_32_SCALED 0x9E3779B9U
 static inline uint hash_table_id_gen(uint id)
@@ -62,3 +64,5 @@ static void hash_table_id_rm(uint id)
 
 	kfree(current);
 }
+
+#endif // SCHED_PROC_UTIL_H
