@@ -28,7 +28,11 @@ R and A: whatever, let's go by 0
 //0b1/**/0/**/0/**/0/**/0000/**/1/**/11/**/10/**/010
 #define GDT_USER_DATA_FLAGS 0b1000000011110010
 
+// SI = 1, TI = 0, RPL = 0
 #define GDT_KERNEL_CODE 0x08
+// SI = 2, TI = 0, RPL = 0
 #define GDT_KERNEL_DATA 0x10
+// SI = 3, TI = 0, RPL = 3
 #define GDT_USER_DATA  0x1b  // 0x18 + 3 
+// SI = 4, TI = 0, RPL = 3
 #define GDT_USER_CODE  0x23  // 0x20 + 3
