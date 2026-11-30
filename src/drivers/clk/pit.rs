@@ -21,7 +21,10 @@ pub extern "C" fn timer_phase(hz: i32)
     outb(PIT_DATA_CHANNEL0, (divisor >> 8) as u8);
 }
 
-
+// core has tons of stuff
+//      sync is self-explanatory
+//          atomic is self-explanatory
+//              AtomicUsize is usize but atomic, to avoid races
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 static TIMER_TICKS:AtomicUsize = AtomicUsize::new(0);

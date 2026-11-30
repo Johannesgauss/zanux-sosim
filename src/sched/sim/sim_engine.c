@@ -92,7 +92,7 @@ static bool ensure_workers(const struct sim *in_sim, bool *has_custom_bins)
 	struct fat32_dir_entry *root = fat32_open_root_dir();
 	struct file default_file = {0};
 	if (root)
-		default_file = fat32_read_file(root, "WORKER  BIN");
+		fat32_read_file(root, "WORKER  BIN", &default_file);
 
 	const void *def_ptr = (default_file.mptr && default_file.size > 0)
 	                          ? default_file.mptr
@@ -123,8 +123,8 @@ static bool ensure_workers(const struct sim *in_sim, bool *has_custom_bins)
 		if (root && want_bin[0] != '\0') {
 			char fat_name[FAT32_FILENAME_SIZE];
 			if (name_to_fat83(want_bin, fat_name)) {
-				custom_file = fat32_read_file(root, fat_name);
-				if (custom_file.mptr && custom_file.size > 0) {
+				if (fat32_read_file(root, fat_name, &custom_file) == STATUS_OK &&
+				    custom_file.mptr && custom_file.size > 0) {
 					code_ptr = custom_file.mptr;
 					code_size = custom_file.size;
 					bss_size = 131072; /* 128 KB BSS for Ring 3 mini-window canvas */

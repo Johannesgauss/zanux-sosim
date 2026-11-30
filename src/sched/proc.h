@@ -25,6 +25,8 @@ struct proc {
 	utiny retvalue;
 };
 
+extern struct proc *current_proc;
+
 struct proc proc_inst(state_t state, virt_t ptr, size_t stack_size);
 struct proc *proc_create_sized(virt_t ptr, size_t code_size, size_t bss_size, size_t stack_size);
 struct proc *proc_create(virt_t ptr, size_t code_size, size_t stack_size);

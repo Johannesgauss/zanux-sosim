@@ -10,11 +10,9 @@
 #include "sched/proc.h"
 #include "util/panic.h"
 
-extern void vmm_map(void *addr);
 extern void print_hex(uint64_t val);
 extern bool pmm_init();
 extern bool vmm_init();
-extern void vmm_free(void *addr);
 extern void *kmalloc(size_t size);
 extern void syscall_init();
 
@@ -61,13 +59,13 @@ void kmain()
 	}
 
 	struct gpt_partition_entry root_part = gpt_partition_from_cmdline(cmdline_request.response->cmdline);
-	if (!fat32_init(root_part.start_lba))
+	if (fat32_init(root_part.start_lba) != STATUS_OK)
 		panic("ROOT PARTITION IS NOT FAT32");
 	kprint("[ SUCCESS ] FAT32 root partition mounted.\n");
 
 	struct fat32_dir_entry *root_dir = fat32_open_root_dir();
-	struct file shell = fat32_read_file(root_dir, "SHELL   BIN");
-	if (!shell.mptr || shell.size == 0)
+	struct file shell = {0};
+	if (fat32_read_file(root_dir, "SHELL   BIN", &shell) != STATUS_OK || !shell.mptr || shell.size == 0)
 		panic("FAILED TO LOAD SHELL.BIN");
 
 	proc_create(shell.mptr, shell.size, 65536);

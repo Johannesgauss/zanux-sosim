@@ -89,8 +89,9 @@ struct proc *proc_create_sized(virt_t ptr, size_t code_size, size_t bss_size, si
 	// plus `bss_size` bytes of zero-initialized pages for .bss.
 	const uintptr_t user_code_base = 0x0000000000400000ULL;
 	size_t map_size = code_size + bss_size;
+	virt_array proc_pgd = phy_to_virt(proc->ctx.cr3 & GET_PHY_ADDR);
 	for (size_t off = 0; off < map_size; off += PAGE_SIZE) {
-		vmm_map((virt_t)(user_code_base + off));
+		vmm_map(proc_pgd, (virt_t)(user_code_base + off), SET_US);
 	}
 	arch_proc_setup_frame(&proc->ctx, (virt_t)user_code_base, proc->stack_base, stack_size);
 	memcpy((virt_t)user_code_base, ptr, code_size);

@@ -73,9 +73,10 @@ int64_t sys_exec(const char *name)
 		return -1;
 
 	struct fat32_dir_entry *root = fat32_open_root_dir();
-	struct file f = fat32_read_file(root, name83);
+	struct file f = {0};
+	status_t st = fat32_read_file(root, name83, &f);
 	kfree(root);
-	if (!f.mptr || f.size == 0)
+	if (st != STATUS_OK || !f.mptr || f.size == 0)
 		return -1;
 
 	size_t alen = 0;
@@ -113,9 +114,10 @@ int64_t sys_read_file(const char *name, void *dst, size_t max_len)
 		return sz;
 	}
 
-	struct file f = fat32_read_file(root, name83);
+	struct file f = {0};
+	status_t st = fat32_read_file(root, name83, &f);
 	kfree(root);
-	if (!f.mptr || f.size == 0)
+	if (st != STATUS_OK || !f.mptr || f.size == 0)
 		return -1;
 
 	size_t to_copy = (f.size < max_len) ? f.size : max_len;
@@ -257,7 +259,7 @@ int64_t sys_readdir(size_t index, char name_out[16], uint32_t *size_out)
 	if (!root)
 		return -1;
 
-	size_t max_entries = fat32_dir_entries_count();
+	size_t max_entries = g_dir_entries_num;
 	size_t seen = 0;
 	for (size_t i = 0; i < max_entries && root[i].filename[0] != 0x00; i++) {
 		if (root[i].filename[0] == 0xE5)

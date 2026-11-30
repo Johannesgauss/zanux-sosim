@@ -11,7 +11,6 @@
 //  P DPL paper type
 //0b1 00   0    1110
 #define IDT_FLAGS 0b10001110
-#define IDT_SYSCALL_FLAGS 0b11101110
 
 extern void *irq_routines[16];
 struct idt_gate {
@@ -82,7 +81,6 @@ bool idt_init()
 		idt[i] = idt_set_gate((uint64_t)idt_stub_table[i], GDT_KERNEL_CODE, IDT_FLAGS, 0);
 	}
 	idt[32] = idt_set_gate((uint64_t)int_handler, GDT_KERNEL_CODE, IDT_FLAGS, 0);
-	idt[0x80] = idt_set_gate((uint64_t)syscall_handler, GDT_KERNEL_CODE, IDT_SYSCALL_FLAGS, 0);
 ;
 
 	asm volatile ( "lidt %0" : : "m"(idtr));
