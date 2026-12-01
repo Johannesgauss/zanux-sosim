@@ -3,6 +3,7 @@
 #include "syscall.h"
 #include "sim.h"
 #include "simso_json.h"
+#include <stdio.h>
 #include <zgfx.h>
 
 /* Dimensions and maximum slot count for live Ring 3 child process preview windows. */
@@ -10,11 +11,16 @@
 #define LIVE_WIN_H     72U
 #define LIVE_WIN_SLOTS 4U
 
+static const char *s_alg_names[ALG_COUNT] = {
+	"FCFS", "SJF", "RR", "PRIO", "EDF", "CFS", "AUTORAL"
+};
+
 static struct sim s_base_cfg;
 static struct sim s_sim;
 static uint32_t s_fb[SIMSO_FB_W * SIMSO_FB_H];
 static uint32_t s_win_tmp[LIVE_WIN_W * LIVE_WIN_H];
 static char s_json_buf[8192];
+static char s_log_buf[4096];
 
 /* Copy up to 15 chars into a zero-padded 16-byte fixed buffer. */
 static void copy_str16(char dst[16], const char *src)
@@ -300,6 +306,122 @@ static int run_interactive(uint32_t *alg, enum view *view, bool live)
 	}
 }
 
+/* Collect comma-separated tick indices where task idx starts each execution slice. */
+static void format_starts(const struct sim *s, uint32_t idx, char *buf, size_t cap)
+{
+	size_t pos = 0;
+	buf[0] = '\0';
+	uint32_t lim = (s->total_ticks < SIM_MAX_TICKS) ? s->total_ticks : SIM_MAX_TICKS;
+	for (uint32_t t = 0; t < lim; t++) {
+		if ((s->tl_kind[t] == TICK_EXEC || s->tl_kind[t] == TICK_MISS) &&
+		    s->tl_task[t] == (int8_t)idx) {
+			bool prev_same = (t > 0 &&
+			                  (s->tl_kind[t - 1] == TICK_EXEC || s->tl_kind[t - 1] == TICK_MISS) &&
+			                  s->tl_task[t - 1] == (int8_t)idx);
+			if (!prev_same) {
+				int w = snprintf(buf + pos, cap - pos, "%s%u", (pos > 0) ? "," : "", t);
+				if (w > 0 && pos + (size_t)w < cap)
+					pos += (size_t)w;
+			}
+		}
+	}
+	if (pos == 0)
+		snprintf(buf, cap, "-");
+}
+
+/* Format text Gantt, metrics table, and quantitative summary, then save to FAT32. */
+static void save_log_file(const char *path, const struct sim *s)
+{
+	size_t pos = 0;
+	const size_t cap = sizeof(s_log_buf);
+	int w = snprintf(s_log_buf + pos, cap - pos,
+	                 "=== SIMSO | Algoritmo: %s | quantum=%u | sobrecarga=%u | seed=%u ===\nGantt: ",
+	                 (s->alg < ALG_COUNT) ? s_alg_names[s->alg] : "?",
+	                 s->quantum, s->overhead, s->seed);
+	if (w > 0 && pos + (size_t)w < cap) pos += (size_t)w;
+
+	uint32_t lim = (s->total_ticks < SIM_MAX_TICKS) ? s->total_ticks : SIM_MAX_TICKS;
+	for (uint32_t t = 0; t < lim; t++) {
+		if (s->tl_kind[t] == TICK_OVERHEAD)
+			w = snprintf(s_log_buf + pos, cap - pos, "[OV]");
+		else if (s->tl_kind[t] == TICK_IDLE)
+			w = snprintf(s_log_buf + pos, cap - pos, "[..]");
+		else if (s->tl_kind[t] == TICK_IO)
+			w = snprintf(s_log_buf + pos, cap - pos, "[IO]");
+		else if (s->tl_kind[t] == TICK_MISS)
+			w = snprintf(s_log_buf + pos, cap - pos, "[%s!]", s->tasks[s->tl_task[t]].name);
+		else
+			w = snprintf(s_log_buf + pos, cap - pos, "[%s]", s->tasks[s->tl_task[t]].name);
+		if (w > 0 && pos + (size_t)w < cap) pos += (size_t)w;
+	}
+
+	w = snprintf(s_log_buf + pos, cap - pos,
+	             "\n\nID\tCheg\tExec\tDead\tPrio\tInicio(s)\tTerm\tEsp\tTurn\tOK?\n");
+	if (w > 0 && pos + (size_t)w < cap) pos += (size_t)w;
+
+	double sw = 0.0, st = 0.0;
+	for (uint32_t i = 0; i < s->n; i++) {
+		const struct task *r = &s->tasks[i];
+		char starts[48];
+		format_starts(s, i, starts, sizeof(starts));
+		sw += (double)r->wait;
+		st += (double)r->turnaround;
+		w = snprintf(s_log_buf + pos, cap - pos,
+		             "%s\t%u\t%u\t%u\t%u\t%s\t%u\t%u\t%u\t%s\n",
+		             r->name, r->arrival, r->burst, r->deadline, r->priority,
+		             starts, r->finish, r->wait, r->turnaround, r->ok ? "SIM" : "NAO");
+		if (w > 0 && pos + (size_t)w < cap) pos += (size_t)w;
+	}
+
+	double total = (s->total_ticks > 0) ? (double)s->total_ticks : 1.0;
+	double denom_n = (s->n > 0) ? (double)s->n : 1.0;
+	w = snprintf(s_log_buf + pos, cap - pos,
+	             "\nResumo Quantitativo:\n"
+	             "  Media Espera:       %.2f\n"
+	             "  Media Turnaround:   %.2f\n"
+	             "  Throughput:         %.3f proc/u.t.\n"
+	             "  CPU Ociosa (+OV):   %.1f%% (idle=%u, ov=%u, total=%u)\n"
+	             "  Trocas de Contexto: %u\n"
+	             "  Preempcoes:         %u\n",
+	             sw / denom_n,
+	             st / denom_n,
+	             (double)s->n / total,
+	             100.0 * (double)(s->idle_ticks + s->overhead_ticks) / total,
+	             s->idle_ticks, s->overhead_ticks, s->total_ticks,
+	             s->ctx_switches, s->total_preemptions);
+	if (w > 0 && pos + (size_t)w < cap) pos += (size_t)w;
+
+	sys_write_file(path, s_log_buf, pos);
+}
+
+/* Render the full Gantt framebuffer and export it as a binary P6 PPM file on FAT32. */
+static void save_gantt_ppm(const char *path, const struct sim *s)
+{
+	render_gantt(s_fb, SIMSO_FB_W, SIMSO_FB_H, s, s->total_ticks);
+
+	char hdr[32];
+	int hlen = snprintf(hdr, sizeof(hdr), "P6\n%u %u\n255\n", SIMSO_FB_W, SIMSO_FB_H);
+	if (hlen <= 0) return;
+
+	size_t pixels = (size_t)SIMSO_FB_W * (size_t)SIMSO_FB_H;
+	size_t total_sz = (size_t)hlen + pixels * 3U;
+	uint8_t *ppm = (uint8_t *)sys_alloc(total_sz);
+	if (!ppm) return;
+
+	for (int i = 0; i < hlen; i++)
+		ppm[i] = (uint8_t)hdr[i];
+
+	uint8_t *dst = ppm + hlen;
+	for (size_t i = 0; i < pixels; i++) {
+		uint32_t p = s_fb[i];
+		dst[0] = (uint8_t)(p >> 16);
+		dst[1] = (uint8_t)(p >> 8);
+		dst[2] = (uint8_t)p;
+		dst += 3;
+	}
+	sys_write_file(path, ppm, total_sz);
+}
+
 /* Entry point called from start.S: parses shell args, runs the simulation, and handles keyboard playback. */
 int simso_main(void)
 {
@@ -317,8 +439,11 @@ int simso_main(void)
 	int has_overhead = 0;
 	uint32_t overhead_override = 1;
 	const char *input_path = NULL;
+	const char *gantt_path = NULL;
+	const char *log_path = NULL;
 
-	/* Parse CLI arguments passed from Zanux shell (`simso --alg CFS --input CASO1.JSON --delay 150`). */
+	/* Parse CLI arguments passed from Zanux shell:
+	 * `simso --alg CFS --input CASO1.JSN --gantt OUT.PPM --log OUT.LOG --seed 42 --delay 150` */
 	char args_buf[256];
 	char *argv[32];
 	int argc = 0;
@@ -335,11 +460,24 @@ int simso_main(void)
 	}
 
 	for (int i = 0; i < argc; i++) {
-		if ((streq_ci(argv[i], "--alg") || streq_ci(argv[i], "-a")) && i + 1 < argc) {
+		if (streq_ci(argv[i], "--help") || streq_ci(argv[i], "-h")) {
+			const char *usage =
+				"Uso: simso --alg <FCFS|SJF|RR|PRIO|EDF|CFS|AUTORAL> [--input CASO1.JSN]\n"
+				"           [--gantt OUT.PPM] [--log OUT.LOG] [--seed N] [--delay ms]\n"
+				"           [--quantum N] [--overhead N]\n";
+			size_t ulen = 0;
+			while (usage[ulen]) ulen++;
+			sys_write(1, usage, ulen);
+			return 0;
+		} else if ((streq_ci(argv[i], "--alg") || streq_ci(argv[i], "-a")) && i + 1 < argc) {
 			int a = parse_alg(argv[++i]);
 			if (a >= 0) alg = (uint32_t)a;
 		} else if ((streq_ci(argv[i], "--input") || streq_ci(argv[i], "-i")) && i + 1 < argc) {
 			input_path = argv[++i];
+		} else if (streq_ci(argv[i], "--gantt") && i + 1 < argc) {
+			gantt_path = argv[++i];
+		} else if (streq_ci(argv[i], "--log") && i + 1 < argc) {
+			log_path = argv[++i];
 		} else if (streq_ci(argv[i], "--seed") && i + 1 < argc) {
 			seed_override = parse_u32(argv[++i], 42);
 			has_seed = 1;
@@ -354,11 +492,13 @@ int simso_main(void)
 		}
 	}
 
-	/* Load test case: --input file -> default CASO1.JSON on FAT32 -> built-in Caso Base. */
+	/* Load test case: --input file -> CASO1.JSN / CASO1.JSON on FAT32 -> built-in Caso Base. */
 	s_base_cfg.alg = alg;
 	bool loaded = false;
 	if (input_path)
 		loaded = load_json_file(input_path, &s_base_cfg);
+	if (!loaded)
+		loaded = load_json_file("CASO1.JSN", &s_base_cfg);
 	if (!loaded)
 		loaded = load_json_file("CASO1.JSON", &s_base_cfg);
 	if (!loaded)
@@ -372,6 +512,11 @@ int simso_main(void)
 	int rr = run_interactive(&alg, &view, true); /* the first run is the live animation */
 	if (rr < 0) return 1;
 	if (rr > 0) return 0; /* Esc / Q pressed during the first run */
+
+	if (log_path)
+		save_log_file(log_path, &s_sim);
+	if (gantt_path)
+		save_gantt_ppm(gantt_path, &s_sim);
 
 	uint32_t vis = (delay_ms > 0 && s_sim.total_ticks > 0) ? 1 : s_sim.total_ticks;
 	apply_view(view, &vis, &delay_ms);

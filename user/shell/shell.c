@@ -148,7 +148,7 @@ static size_t read_line(char *buf, size_t max_len)
 /* Shell REPL entry point called by start.S; parses commands and dispatches syscalls. */
 int shell_main(void)
 {
-	char line[128];
+	char line[256];
 
 	puts_stdout("\nZanux Mini-Shell (type 'help', 'simso', or 'doom')\n");
 
@@ -164,7 +164,7 @@ int shell_main(void)
 			puts_stdout("  ls           - list files on disk\n");
 			puts_stdout("  cat <file>   - print file contents\n");
 			puts_stdout("  clear        - clear screen (or Ctrl+L)\n");
-			puts_stdout("  simso [args] - run scheduler simulator (--alg --input --seed --delay)\n");
+			puts_stdout("  simso [args] - scheduler CLI (--alg --input --gantt --log --seed --delay)\n");
 			puts_stdout("  vim [file]   - vim-like editor with file sidebar (edit/create JSON cases)\n");
 			puts_stdout("  doom         - run DOOM.BIN\n");
 			puts_stdout("  echo <msg>   - print text\n");
@@ -177,7 +177,7 @@ int shell_main(void)
 		} else if (str_ncmp(line, "cat ", 4) == 0) {
 			cmd_cat(line + 4);
 		} else if (str_cmp(line, "simso") == 0 || str_ncmp(line, "simso ", 6) == 0) {
-			char cmd[160];
+			char cmd[256];
 			const char *prefix = "SIMSO.BIN";
 			size_t pos = 0;
 			while (prefix[pos]) {

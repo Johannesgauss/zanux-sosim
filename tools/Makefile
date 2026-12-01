@@ -17,7 +17,7 @@ test-sched: sched_host_test
 	./sched_host_test
 
 sched_host_test: sched_host_test.c $(SIM_CORE) $(POLICY_SRCS) $(CONTRACT)
-	$(CC) $(CFLAGS) -I ../src/sched/contract sched_host_test.c $(SIM_CORE) $(POLICY_SRCS) -o $@
+	$(CC) $(CFLAGS) -I ../src/sched/contract -I ../src sched_host_test.c $(SIM_CORE) $(POLICY_SRCS) -o $@
 
 test-ui-headless: ui_host_test
 	./ui_host_test $(UI_ALG) out_gantt.ppm
