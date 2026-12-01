@@ -2,9 +2,19 @@
 /bin/
 /obj/
 /iso_root/
+*.o
+*.a
+*.elf
+*.BIN
 *.iso
 *.hdd
 *.log
+/disk.img
+/user/doom/obj/
+/tools/simso
+/tools/sched_host_test
+/tools/ui_host_test
+/tools/out_gantt.ppm
 
 # Caches and editor tooling
 /.cache/
