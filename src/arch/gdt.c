@@ -3,6 +3,7 @@
 #include "gdt.h"
 #include "util/memory.h"
 #include "gdt_macros.h"
+#include "util/alias.h"
 
 // TODO document this number better
 #define GDT_TSS 0x0089 // 0x0088 | 0x1 (present bit)
@@ -21,9 +22,9 @@ struct tss_t {
 } __attribute__((packed));
 struct tss_t tss;
 
-struct gdtr_t gptr;
+intern struct gdtr_t i_gptr;
 gdt_entry_t gpt[7]; // null, 2 kernel, 2 user + 2 halves of tss
-extern void gdt_load(struct gdtr_t *gptr);
+extern void gdt_load(struct gdtr_t *i_gptr);
 
 static gdt_entry_t gdt_entry_init(uint32_t base, uint32_t limit, uint16_t flags)
 {
@@ -57,10 +58,10 @@ bool gdt_init()
 
 	asm volatile ("mov %%rsp, %0" : "=r"(tss.rsp0) ::);
 
-	gptr.base = (uint64_t)&gpt[0];
-	gptr.limit = (uint16_t)sizeof(gpt) - 1;
+	i_gptr.base = (uint64_t)&gpt[0];
+	i_gptr.limit = (uint16_t)sizeof(gpt) - 1;
 
-	gdt_load(&gptr);
+	gdt_load(&i_gptr);
 
 	return true;
 }
