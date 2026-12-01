@@ -1,16 +1,18 @@
-/* AI-generated: Scheduling policy stub for preemptive Earliest Deadline First (EDF). */
 #include "sim.h"
 
-int pick_edf(struct task *t, uint32_t n, int cur, uint32_t now, uint32_t q)
-{
-	(void)cur;
-	(void)now;
-	(void)q;
+int pick_edf(struct task* t, uint32_t n, int cur, uint32_t now, uint32_t q){
+        (void) now;
+        (void) q;
+        int best = -1;
+        if (cur >= 0 && (uint32_t)cur < n && t[cur].state == TASK_RUNNING)
+                best = cur;
+        for (uint32_t i = 0; i < n; i++) {
+                if (t[i].state == TASK_READY || t[i].state == TASK_RUNNING){
 
-	// TODO: preemptive! Pick TASK_READY/TASK_RUNNING with smallest `t[i].deadline`.
-	for (uint32_t i = 0; i < n; i++) {
-		if (t[i].state == TASK_READY || t[i].state == TASK_RUNNING)
-			return (int)i;
-	}
-	return -1;
+                        if (best < 0 || t[i].deadline  < t[best].deadline)
+                                best = (int)i;
+                }
+        }
+        return best;
 }
+
