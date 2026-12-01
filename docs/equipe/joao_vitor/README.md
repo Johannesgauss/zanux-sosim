@@ -28,8 +28,10 @@ Fala, João Vitor! Sua parte é organizar os **entregáveis finais** do trabalho
 ## 2. Como Gerar os Dados/Prints (Opcional, se tiver `gcc`)
 
 ```bash
-make -C tools test-sched   # Imprime tabelas e métricas de todos os algoritmos
-make -C tools test-ui      # Gera imagem tools/out_gantt.ppm do Gantt
+make test-sched   # Imprime tabelas e métricas de todos os algoritmos
+make test-ui      # Gera e abre tools/out_gantt.ppm do Gantt automaticamente
+make run-simso    # Roda casos/caso1.json, gera log + Gantt PPM e abre a imagem
+make view-log     # Roda e abre tools/out_simso.log para copiar métricas/tabelas
 ```
 
 ---

@@ -35,9 +35,15 @@ Como suas funções rodam **dentro do kernel Zanux** (sem biblioteca padrão C++
 ## 3. Como Testar em 1 Segundo no Seu PC (Sem QEMU)
 
 ```bash
-make -C tools test-sched
+make test-sched
 ```
 Isso compila todas as políticas com o `gcc` normal do seu PC e imprime o **Gantt ASCII**, a **tabela completa** e as **médias** para o *Caso Base* e o *Caso com Ociosidade*!
+
+Para rodar com JSON e já abrir o Gantt / ver o log detalhado:
+```bash
+make run-simso ALG=SJF INPUT=../casos/caso1.json
+make view-log ALG=SJF INPUT=../casos/caso1.json
+```
 
 ---
 

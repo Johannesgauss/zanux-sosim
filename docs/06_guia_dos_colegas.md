@@ -11,8 +11,8 @@ Você **não precisa** saber assembly x86_64, paginação ou rodar QEMU no dia a
 
 | Integrante | Arquivos que edita | Como testa em 1 segundo |
 | :--- | :--- | :--- |
-| **Integrante #1** *(Game/Web/Rust + IA)* | `user/simso/simso_render.c` (usando `user/libc/include/zgfx.h`) e `src/sched/policies/autoral.c` | `make -C tools test-ui` e `make -C tools test-sched` |
-| **Integrante #2** *(C++)* | `src/sched/policies/fcfs.c`, `sjf.c`, `prio.c`, `edf.c`, `cfs.c` *(use `rr.c` como referência)* | `make -C tools test-sched` |
+| **Integrante #1** *(Game/Web/Rust + IA)* | `user/simso/simso_render.c` (usando `user/libc/include/zgfx.h`) e `src/sched/policies/autoral.c` | `make test-ui`, `make run-simso` e `make test-sched` |
+| **Integrante #2** *(C++)* | `src/sched/policies/fcfs.c`, `sjf.c`, `prio.c`, `edf.c`, `cfs.c` *(use `rr.c` como referência)* | `make test-sched` e `make view-log` |
 | **Paulo** *(Kernel & Integração)* | `src/sched/sim_engine.c`, `src/main.c`, `template.iso`, pendrive USB | `make run` |
 
 ---
@@ -40,7 +40,7 @@ int pick_sjf(struct task *tasks, uint32_t task_count, int current_idx, uint32_t 
 
 **Testar localmente em 1 segundo:**
 ```bash
-make -C tools test-sched
+make test-sched
 ```
 
 ---
@@ -54,9 +54,11 @@ void render_gantt(uint32_t *fb, uint32_t width, uint32_t height,
 ```
 
 - Ring 3 tem **FPU/SSE habilitado** (`float` e `double` funcionam no Zanux!) e `user/libc/include/zgfx.h` já entrega widgets prontos: `zgfx_clear`, `zgfx_rect`, `zgfx_vline`, `zgfx_panel`, `zgfx_window`, `zgfx_progress`, `zgfx_text`, `zgfx_printf` (com `%.2f`).
-- **Testar localmente em 1 segundo (gera `tools/out_gantt.ppm`):**
+- **Testar localmente em 1 segundo (gera e abre `tools/out_gantt.ppm` automaticamente):**
 ```bash
-make -C tools test-ui
+make test-ui
+# ou com JSON completo + log:
+make run-simso
 ```
 
 ---

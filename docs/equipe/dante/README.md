@@ -19,15 +19,18 @@ Fala, Dante! Você está com a parte mais visual e criativa do trabalho — e **
 ## 2. Como Testar em 1 Segundo no Seu PC (Sem QEMU)
 
 ```bash
-# Testar sua UI -> gera tools/out_gantt.ppm (abra em qualquer visualizador de imagens!)
-make -C tools test-ui
+# Testar sua UI -> gera tools/out_gantt.ppm e já abre automaticamente!
+make test-ui
 
-# Testar a CLI completa com JSON (gera log + Gantt PPM):
-make -C tools simso
-./tools/simso --alg RR --input casos/caso1.json --gantt /tmp/caso1.ppm --log /tmp/caso1.log
+# Testar a CLI completa com JSON -> gera log + Gantt PPM e abre a imagem:
+make run-simso
+make run-simso ALG=CFS INPUT=../casos/caso2.json
+
+# Abrir também o log gerado (tools/out_simso.log) no terminal/editor:
+make view-log
 
 # Testar o algoritmo Autoral (+ todos os outros 6) no terminal:
-make -C tools test-sched
+make test-sched
 ```
 
 ---

@@ -24,14 +24,17 @@ Teammates working on scheduling policies, UI rendering, or comparative analysis 
 
 ```bash
 # Run all 7 scheduling policies on Caso Base & Caso Ociosidade
-make -C tools test-sched
+make test-sched
 
-# Render the 640x400 Gantt framebuffer to tools/out_gantt.ppm
-make -C tools test-ui
+# Render the 640x400 Gantt framebuffer to tools/out_gantt.ppm and open it automatically
+make test-ui
 
-# Build and run the full host CLI with JSON input, log, and Gantt output
-make -C tools simso
-./tools/simso --alg RR --input casos/caso1.json --gantt /tmp/caso1.ppm --log /tmp/caso1.log --seed 42
+# Run the full host CLI with JSON input, generate log + Gantt PPM, and open the image
+make run-simso
+make run-simso ALG=CFS INPUT=../casos/caso2.json
+
+# Run and open the generated log (tools/out_simso.log) in $EDITOR or less
+make view-log
 ```
 
 See the documentation index in [`docs/README.md`](docs/README.md) and the individual team guides in [`docs/08_divisao_do_grupo.md`](docs/08_divisao_do_grupo.md).
