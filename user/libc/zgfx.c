@@ -1,9 +1,12 @@
+/* AI-generated: 2D software rasterizer and UI widget implementation for Zanux Ring 3 apps and host previews. */
+
 #include <zgfx.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
 #include "drivers/gfx/font8x8.h"
 
+/* Basic clipped primitives (all operate on 0x00RRGGBB pixel buffers). */
 void zgfx_clear(struct zcanvas *c, uint32_t col)
 {
 	if (!c || !c->fb) return;
@@ -56,6 +59,7 @@ void zgfx_rect_outline(struct zcanvas *c, uint32_t x, uint32_t y, uint32_t w, ui
 	zgfx_vline(c, x + w - 1, y, h, col);
 }
 
+/* Composite UI widgets: bordered panel, titled window with status badge, and progress bar. */
 void zgfx_panel(struct zcanvas *c, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
                 uint32_t bg, uint32_t border)
 {
@@ -89,6 +93,7 @@ void zgfx_progress(struct zcanvas *c, uint32_t x, uint32_t y, uint32_t w, uint32
 		zgfx_rect(c, x, y, fw, h, fg);
 }
 
+/* Bitmap font rendering using the shared 8x8 ASCII table (LSB = leftmost pixel). */
 void zgfx_char(struct zcanvas *c, uint32_t x, uint32_t y, char ch, uint32_t col, uint32_t scale)
 {
 	if (!c || !c->fb) return;

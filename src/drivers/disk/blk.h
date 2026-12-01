@@ -1,3 +1,5 @@
+/* AI-generated: Block layer using Limine RAM-disk module with ATA PIO fallback. */
+
 /**
  * @file blk.h
  * @brief Block device abstraction supporting Limine RAM-disk modules and ATA PIO.

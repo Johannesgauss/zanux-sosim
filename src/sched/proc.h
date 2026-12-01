@@ -1,3 +1,4 @@
+/* AI-assisted: Author's process control block header; AI added proc_create_sized, arch_proc.h delegation, and embedded struct task sched metadata. */
 #ifndef SCHED_PROC
 #define SCHED_PROC
 

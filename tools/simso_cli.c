@@ -1,3 +1,5 @@
+/* AI-generated: host-side SIMSO CLI runner supporting JSON inputs, step-by-step logs, and PPM Gantt export. */
+
 #define _POSIX_C_SOURCE 200809L
 #include "sim.h"
 #include "simso_json.h"
@@ -24,6 +26,7 @@ static int streq_ci(const char *a, const char *b)
 	return *a == '\0' && *b == '\0';
 }
 
+/* Map an algorithm index ("0".."6") or name alias to its ALG_* enum, or -1 on mismatch. */
 static int parse_alg(const char *s)
 {
 	if (!s || !s[0]) return -1;
@@ -48,6 +51,7 @@ static void sleep_ms(uint32_t ms)
 	nanosleep(&ts, NULL);
 }
 
+/* Collect comma-separated tick indices where task idx begins each contiguous execution slice. */
 static void format_starts(const struct sim *s, uint32_t idx, char *buf, size_t cap)
 {
 	size_t pos = 0;
@@ -70,6 +74,7 @@ static void format_starts(const struct sim *s, uint32_t idx, char *buf, size_t c
 		snprintf(buf, cap, "-");
 }
 
+/* Print the text Gantt timeline, per-process metrics table, and aggregate summary to out. */
 static void write_report(FILE *out, const struct sim *s)
 {
 	fprintf(out, "=== SIMSO | Algoritmo: %s | quantum=%u | sobrecarga=%u | seed=%u ===\n",
@@ -109,6 +114,7 @@ static void write_report(FILE *out, const struct sim *s)
 	fprintf(out, "  Preempcoes:         %u\n", s->total_preemptions);
 }
 
+/* Write a 0x00RRGGBB framebuffer to disk as a binary P6 PPM image. */
 static int save_ppm(const char *path, const uint32_t *fb, uint32_t w, uint32_t h)
 {
 	FILE *f = fopen(path, "wb");

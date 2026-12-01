@@ -1,12 +1,16 @@
+// AI-generated: Limine 32-bit framebuffer text console driver with COM1 serial mirroring.
+
 use crate::drivers::serial::serial_putc;
 use crate::ffi::gfx::print_char;
 
+// Character-grid cursor coordinates shared with the C graphics layer.
 #[repr(C)]
 pub struct CursorRect {
     pub x: u16,
     pub y: u16,
 }
 
+// Limine framebuffer protocol structs (must match limine.h ABI layout).
 #[repr(C)]
 pub struct LimineFramebuffer {
     pub address: *mut u32,
@@ -42,6 +46,8 @@ pub struct LimineFramebufferRequest {
     pub response: *mut LimineFramebufferResponse,
 }
 
+// RIP-relative address helpers to access C globals directly in the higher-half kernel model
+// without relying on GOT relocations.
 #[inline(always)]
 unsafe fn framebuffer_request_ptr() -> *mut LimineFramebufferRequest {
     let ptr: *mut LimineFramebufferRequest;
@@ -75,12 +81,14 @@ unsafe fn font8x8_ptr() -> *const [[u8; 8]; 128] {
     ptr
 }
 
+// Scale an 8-bit RGB channel to the framebuffer's bit-mask width and shift into place.
 #[inline]
 fn fb_channel(value: u8, mask_size: u8, mask_shift: u8) -> u32 {
     let max = (1u64 << mask_size) - 1;
     (((value as u64) * max / 255) << mask_shift) as u32
 }
 
+// Pack 8-bit RGB components into a 32-bit pixel matching the framebuffer's channel layout.
 #[inline]
 unsafe fn rust_fb_pixel(fb: *const LimineFramebuffer, red: u8, green: u8, blue: u8) -> u32 {
     fb_channel(red, (*fb).red_mask_size, (*fb).red_mask_shift)
@@ -88,6 +96,7 @@ unsafe fn rust_fb_pixel(fb: *const LimineFramebuffer, red: u8, green: u8, blue: 
         | fb_channel(blue, (*fb).blue_mask_size, (*fb).blue_mask_shift)
 }
 
+// Return the primary Limine framebuffer pointer, or null if none was provided.
 #[inline]
 unsafe fn get_fb() -> *mut LimineFramebuffer {
     let req = framebuffer_request_ptr();
@@ -98,6 +107,7 @@ unsafe fn get_fb() -> *mut LimineFramebuffer {
     *(*resp).framebuffers
 }
 
+// Clear the framebuffer to black and reset the text cursor to (0, 0).
 #[no_mangle]
 pub extern "C" fn gfx_clear_screen() {
     unsafe {
@@ -115,6 +125,7 @@ pub extern "C" fn gfx_clear_screen() {
     }
 }
 
+// Scroll the framebuffer up by one 8-pixel text row when the cursor reaches the bottom row.
 #[no_mangle]
 pub extern "C" fn gfx_scroll_if_needed() {
     unsafe {
@@ -145,6 +156,7 @@ pub extern "C" fn gfx_scroll_if_needed() {
     }
 }
 
+// Mirror a single ASCII character to COM1 and render its 8x8 glyph on the framebuffer in RGB.
 #[no_mangle]
 pub extern "C" fn gfx_putc_color(c: u8, r: u8, g: u8, b: u8) {
     serial_putc(c);
@@ -193,6 +205,7 @@ pub extern "C" fn gfx_putc_color(c: u8, r: u8, g: u8, b: u8) {
     }
 }
 
+// Compute the length of a NUL-terminated C string (0 if null).
 #[inline]
 unsafe fn cstr_len(s: *const u8) -> usize {
     if s.is_null() {
@@ -205,6 +218,7 @@ unsafe fn cstr_len(s: *const u8) -> usize {
     len
 }
 
+// Print a NUL-terminated C string in RGB color.
 #[no_mangle]
 pub extern "C" fn gfx_print_color(s: *const u8, r: u8, g: u8, b: u8) {
     if s.is_null() {
@@ -223,6 +237,7 @@ pub extern "C" fn gfx_print_color(s: *const u8, r: u8, g: u8, b: u8) {
     }
 }
 
+// Format and print an unsigned 64-bit integer in base 10 in RGB color.
 #[no_mangle]
 pub extern "C" fn gfx_print_u64(mut val: u64, r: u8, g: u8, b: u8) {
     if val == 0 {
@@ -242,6 +257,7 @@ pub extern "C" fn gfx_print_u64(mut val: u64, r: u8, g: u8, b: u8) {
     }
 }
 
+// Print an unsigned 64-bit integer with an optional suffix, right-padded with spaces to width `w`.
 #[no_mangle]
 pub extern "C" fn gfx_print_u64_pad(mut val: u64, w: i32, suffix: *const u8, r: u8, g: u8, b: u8) {
     let mut buf = [0u8; 32];
@@ -273,6 +289,7 @@ pub extern "C" fn gfx_print_u64_pad(mut val: u64, w: i32, suffix: *const u8, r: 
     }
 }
 
+// Print a tenths-scaled integer (`val_x10 / 10` + '.' + `val_x10 % 10`) with optional suffix, right-padded to `w`.
 #[no_mangle]
 pub extern "C" fn gfx_print_fixed10_pad(val_x10: u64, w: i32, suffix: *const u8, r: u8, g: u8, b: u8) {
     let mut whole = val_x10 / 10;

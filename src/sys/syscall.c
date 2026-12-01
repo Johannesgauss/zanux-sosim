@@ -1,9 +1,11 @@
+/* AI-generated: Kernel syscall dispatch table mapping syscall numbers 0..18 to Ring 0 handler functions. */
 #include "sys/syscall.h"
 #include "sys/io.h"
 #include "sys/exec.h"
 #include "arch/sys/syscall.h"
 #include "arch/gdt_macros.h"
 
+/* Indexed directly by %rax from syscall_handler (src/arch/sys/syscall.S). */
 const sys_call_t syscall_table[SYSCALL_NUMBER] = {
 	[SYS_EXIT]          = (sys_call_t)sys_exit,
 	[SYS_WRITE]         = (sys_call_t)sys_write,

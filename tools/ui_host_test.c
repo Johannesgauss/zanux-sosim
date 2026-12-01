@@ -1,3 +1,5 @@
+/* AI-generated: host-side smoke test that runs the baseline scenario and dumps render_gantt() to a P6 PPM file. */
+
 #include "sim.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -5,6 +7,7 @@
 
 static uint32_t s_fb[SIMSO_FB_W * SIMSO_FB_H];
 
+/* Usage: ui_host_test [alg_id] [out.ppm] — simulates Caso Base and writes the rendered framebuffer. */
 int main(int argc, char **argv)
 {
 	int alg = (argc >= 2) ? atoi(argv[1]) : ALG_RR;

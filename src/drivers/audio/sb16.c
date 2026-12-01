@@ -1,17 +1,20 @@
+/* AI-generated: Sound Blaster 16 8-bit 11025 Hz PCM audio driver via ISA DMA ch1 / IRQ 5. */
+
 #include "drivers/audio/sb16.h"
 #include "drivers/port.h"
 #include "arch/int/irq.h"
 #include "mem/pmm.h"
 #include "util/memory.h"
 
+/* SB16 I/O ports relative to default Sound Blaster base address 0x220. */
 #define SB16_BASE        0x220
-#define SB16_MIXER_ADDR  (SB16_BASE + 0x04)
-#define SB16_MIXER_DATA  (SB16_BASE + 0x05)
-#define SB16_DSP_RESET   (SB16_BASE + 0x06)
-#define SB16_DSP_READ    (SB16_BASE + 0x0A)
-#define SB16_DSP_WRITE   (SB16_BASE + 0x0C)
-#define SB16_DSP_STATUS  (SB16_BASE + 0x0E)
-#define SB16_DSP_ACK16   (SB16_BASE + 0x0F)
+#define SB16_MIXER_ADDR  (SB16_BASE + 0x04) /* Mixer register index port */
+#define SB16_MIXER_DATA  (SB16_BASE + 0x05) /* Mixer register data port */
+#define SB16_DSP_RESET   (SB16_BASE + 0x06) /* DSP reset (write 1, delay, write 0) */
+#define SB16_DSP_READ    (SB16_BASE + 0x0A) /* DSP data read port */
+#define SB16_DSP_WRITE   (SB16_BASE + 0x0C) /* DSP command/data write & write-buffer status (bit 7) */
+#define SB16_DSP_STATUS  (SB16_BASE + 0x0E) /* DSP read-buffer status (bit 7) & 8-bit IRQ ack */
+#define SB16_DSP_ACK16   (SB16_BASE + 0x0F) /* 16-bit IRQ acknowledge port */
 
 /* 4 KiB DMA ring buffer (fits in a single 4 KiB page, never crosses a 64 KiB boundary). */
 #define SB16_DMA_BUF_SIZE 4096U
@@ -25,6 +28,7 @@ static bool s_sb16_probed = false;
 static uint8_t *s_dma_buf = NULL;
 static uint32_t s_write_pos = 0;
 
+/* Wait for DSP write buffer ready (bit 7 clear) and send one command/parameter byte. */
 static void sb16_dsp_write(uint8_t val)
 {
 	for (uint32_t i = 0; i < 100000; i++) {
@@ -35,6 +39,7 @@ static void sb16_dsp_write(uint8_t val)
 	}
 }
 
+/* Wait for DSP read buffer available (bit 7 set) and return the byte, or -1 on timeout. */
 static int sb16_dsp_read(void)
 {
 	for (uint32_t i = 0; i < 100000; i++) {
@@ -44,12 +49,14 @@ static int sb16_dsp_read(void)
 	return -1;
 }
 
+/* IRQ 5 handler triggered after each half-buffer (SB16_DMA_HALF bytes) in auto-init mode. */
 static void sb16_irq_handler(void)
 {
 	/* Acknowledge 8-bit (and 16-bit just in case) DSP interrupt so PIC stays unblocked. */
 	(void)inb(SB16_DSP_STATUS);
 }
 
+/* Convert the 8237A DMA channel 1 remaining-byte counter into a ring buffer playback offset. */
 static uint32_t sb16_dma_read_pos(void)
 {
 	/* Read remaining count from ISA DMA channel 1 (port 0x03). */
@@ -62,6 +69,7 @@ static uint32_t sb16_dma_read_pos(void)
 	return (SB16_DMA_BUF_SIZE - 1U - rem) % SB16_DMA_BUF_SIZE;
 }
 
+/* Probe SB16 at 0x220, configure mixer/IRQ 5/ISA DMA ch1, and start 8-bit auto-init playback. */
 bool sb16_init(void)
 {
 	if (s_sb16_probed)
@@ -73,6 +81,7 @@ bool sb16_init(void)
 	for (volatile int i = 0; i < 1000; i++) {}
 	outb(SB16_DSP_RESET, 0);
 
+	/* DSP returns 0xAA on successful reset; any other value means no SB16 is present. */
 	if (sb16_dsp_read() != 0xAA) {
 		s_sb16_ready = false;
 		return false;
@@ -111,7 +120,7 @@ bool sb16_init(void)
 	outb(0x03, (uint8_t)((count >> 8) & 0xFF)); /* Count high */
 	outb(0x0A, 0x01);                       /* Unmask DMA channel 1 */
 
-	/* 6. Turn speaker on, set output sample rate = 11025 Hz, start 8-bit auto-init playback. */
+	/* 6. Turn speaker on (0xD1), set output sample rate (0x41, big-endian Hz), start 8-bit auto-init playback. */
 	sb16_dsp_write(0xD1);
 	sb16_dsp_write(0x41);
 	sb16_dsp_write((uint8_t)((SB16_SAMPLE_RATE >> 8) & 0xFF));
@@ -127,6 +136,7 @@ bool sb16_init(void)
 	return true;
 }
 
+/* Fill the entire DMA ring buffer with 0x80 (midpoint silence for unsigned 8-bit PCM). */
 void sb16_silence(void)
 {
 	if (!s_sb16_ready || !s_dma_buf)
@@ -134,6 +144,7 @@ void sb16_silence(void)
 	memset(s_dma_buf, 0x80, SB16_DMA_BUF_SIZE);
 }
 
+/* Queue unsigned 8-bit PCM samples ahead of the live DMA playback cursor without blocking. */
 int64_t sb16_write_pcm(const uint8_t *pcm, size_t len)
 {
 	if (!pcm)
@@ -152,6 +163,7 @@ int64_t sb16_write_pcm(const uint8_t *pcm, size_t len)
 		queued = 256U;
 	}
 
+	/* Keep a 256-byte safety margin behind play_pos so writes never lap the DMA reader. */
 	uint32_t free_space = (SB16_DMA_BUF_SIZE - 256U) - queued;
 	if (free_space == 0)
 		return 0;

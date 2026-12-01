@@ -1,3 +1,7 @@
+/*
+ * AI-generated: Ring 3 integer plasma-wave graphical demo for kernel-simso.
+ * Generates an animated RGB interference pattern using a 64-entry sine LUT.
+ */
 #include "syscall.h"
 
 #define W 144U
@@ -13,6 +17,7 @@ static const uint8_t sin_lut[64] = {
 	  0,  1,  2,  5, 10, 15, 21, 29, 37, 47, 57, 67, 79, 90,103,115
 };
 
+/* Entry point called by start.S; renders plasma frames until Esc/Q in fallback mode. */
 int app_main(void)
 {
 	uint32_t t = 0;
@@ -21,6 +26,7 @@ int app_main(void)
 			uint32_t *row = fb + y * W;
 			uint8_t sy = sin_lut[(y * 2U + t) & 63U];
 			for (uint32_t x = 0; x < W; x++) {
+				/* Combine horizontal, vertical, and diagonal sine waves into a phase value. */
 				uint8_t sx = sin_lut[(x + t * 2U) & 63U];
 				uint8_t sd = sin_lut[((x + y) + t) & 63U];
 				uint32_t v = ((uint32_t)sx + (uint32_t)sy + (uint32_t)sd) / 3U;
@@ -30,6 +36,7 @@ int app_main(void)
 				row[x] = (r << 16) | (g << 8) | b;
 			}
 		}
+		/* Prefer compositor window blit; fall back to direct framebuffer + Esc/Q poll. */
 		if (sys_win_blit(fb, W, H) < 0) {
 			sys_fb_blit(fb, W, H);
 			int32_t sc = sys_poll_scancode();

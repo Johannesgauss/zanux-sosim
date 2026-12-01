@@ -1,3 +1,5 @@
+/* AI-generated: UART COM1 serial driver C FFI header. */
+
 /**
  * @file uart.h
  * @brief Polling 16550/8250 UART serial output driver (COM1 at 0x3F8).

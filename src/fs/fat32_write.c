@@ -1,9 +1,13 @@
-/* Isolated FAT32 write support (black-box module, easy to replace later). */
+/* AI-generated: isolated FAT32 write support module (black-box, easy to replace later).
+ * Handles FAT entry updates (mirrored across all FAT copies), cluster allocation/freeing,
+ * and creating/overwriting 8.3 files in the root directory. */
 #include "drivers/disk/blk.h"
 #include "mem/kmalloc.h"
 #include "util/memory.h"
 #include "fat32_internal.h"
 
+/* Update a 28-bit FAT32 entry while preserving the reserved upper 4 bits,
+ * mirror the modified sector across all FAT copies, and invalidate the read cache. */
 static bool fat32_set_fat_entry(uint32_t cluster, uint32_t val)
 {
 	struct fat32_geom g = fat32_get_geom();
@@ -25,6 +29,8 @@ static bool fat32_set_fat_entry(uint32_t cluster, uint32_t val)
 	return true;
 }
 
+/* Scan the FAT from cluster 2 (clusters 0..1 are reserved) for a free entry (0),
+ * mark it as end-of-chain (0x0FFFFFFF), and return its cluster number (0 on failure). */
 static uint32_t fat32_alloc_cluster(void)
 {
 	struct fat32_geom g = fat32_get_geom();
@@ -45,6 +51,7 @@ static uint32_t fat32_alloc_cluster(void)
 	return 0;
 }
 
+/* Walk a cluster chain starting at start_cluster and zero each FAT entry until EOC. */
 static void fat32_free_chain(uint32_t start_cluster)
 {
 	uint32_t cur = start_cluster;
@@ -55,6 +62,9 @@ static void fat32_free_chain(uint32_t start_cluster)
 	}
 }
 
+/* Create or overwrite an 8.3 file in the root directory.
+ * Reuses an existing matching entry (freeing its old cluster chain) or claims the first
+ * free/deleted (0x00/0xE5) slot, writes zero-padded clusters, and flushes the root dir. */
 bool fat32_write_file(char filename[FAT32_FILENAME_SIZE], const void *data, size_t size)
 {
 	if (!filename || (size > 0 && !data))

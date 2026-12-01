@@ -1,8 +1,11 @@
+/* AI-generated: minimal freestanding stdio formatting and console output for Zanux Ring 3 libc. */
+
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 #include "syscall.h"
 
+/* Append a single character to buf if within bounds, always advancing total length *pos. */
 static void emit(char *buf, size_t size, size_t *pos, char c)
 {
 	if (buf && size > 0 && *pos + 1 < size)
@@ -16,6 +19,7 @@ static void emit_str(char *buf, size_t size, size_t *pos, const char *s)
 	while (*s) emit(buf, size, pos, *s++);
 }
 
+/* Format an unsigned 64-bit integer in base 10 or 16 by reversing digits from a scratch buffer. */
 static void emit_uint(char *buf, size_t size, size_t *pos, uint64_t val, unsigned base, int upper)
 {
 	const char *digits = upper ? "0123456789ABCDEF" : "0123456789abcdef";
@@ -32,6 +36,7 @@ static void emit_uint(char *buf, size_t size, size_t *pos, uint64_t val, unsigne
 	while (n > 0) emit(buf, size, pos, tmp[--n]);
 }
 
+/* Bounded formatter supporting %c, %s, %d/%i, %u, %x/%X, %p, %.Nf, and l/z length modifiers. */
 int vsnprintf(char *buf, size_t size, const char *fmt, va_list ap)
 {
 	size_t pos = 0;
@@ -145,6 +150,7 @@ int puts(const char *s)
 	return 0;
 }
 
+/* Format into a 512-byte stack buffer and write directly to stdout (fd 1). */
 int printf(const char *fmt, ...)
 {
 	char buf[512];

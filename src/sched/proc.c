@@ -1,3 +1,4 @@
+/* AI-assisted: Author's process lifecycle base; AI added proc_create_sized (0x400000 mapping with CR3 save/restore), g_timer_ticks, kb_drain + shell unblock on proc_exit, and arch_proc.h delegation. */
 #include "mem/kmalloc.h"
 #include "util/alias.h"
 #include "proc.h"
@@ -41,6 +42,8 @@ void proc_kill(ushort id)
 extern void kb_drain(void);
 extern void sim_engine_on_proc_exit(struct proc *proc);
 
+/* Terminate the current Ring 3 process, notify the simulation engine if it was a
+ * worker, and wake the blocked shell (PID 0) after draining stray child input. */
 void proc_exit(int retvalue)
 {
 	current_proc->retvalue = retvalue;
@@ -71,8 +74,13 @@ void proc_switch(struct int_frame *intf, ushort id_next)
 	current_proc->state = PROC_EXEC;
 }
 
+/* Allocate a new Ring 3 process with its own PML4 (CR3), map `code_size + bss_size`
+ * at fixed 0x400000, and copy the flat binary image into the child's address space.
+ * Saves/restores the caller's CR3 because arch_proc_init() loads the child's CR3
+ * so usr_kmalloc() and memcpy() operate directly on the new virtual address space. */
 struct proc *proc_create_sized(virt_t ptr, size_t code_size, size_t bss_size, size_t stack_size)
 {
+	/* Preserve caller's CR3 before arch_proc_init() switches into the child's PML4. */
 	phy_t saved_as = arch_addr_space_save();
 
 	struct proc *proc = kmalloc(sizeof(*proc));
@@ -96,6 +104,7 @@ struct proc *proc_create_sized(virt_t ptr, size_t code_size, size_t bss_size, si
 	arch_proc_setup_frame(&proc->ctx, (virt_t)user_code_base, proc->stack_base, stack_size);
 	memcpy((virt_t)user_code_base, ptr, code_size);
 
+	/* Switch back to the caller's address space now that the child image is mapped. */
 	arch_addr_space_restore(saved_as);
 
 	// Add it into hash table
@@ -109,9 +118,12 @@ struct proc *proc_create(virt_t ptr, size_t code_size, size_t stack_size)
 	return proc_create_sized(ptr, code_size, 8 * 1024 * 1024, stack_size);
 }
 
+/* Monotonic 100 Hz PIT IRQ0 tick counter (10 ms per tick; exposed via sys_ticks_ms). */
 volatile uint64_t g_timer_ticks = 0;
 
 extern struct proc *proc_sched();
+/* IRQ0 timer preemption handler: saves the interrupted Ring 3 frame, picks the
+ * next runnable process via proc_sched(), and swaps FPU/SSE state on switch. */
 struct proc *proc_int(struct int_frame *intf)
 {
 	g_timer_ticks++;

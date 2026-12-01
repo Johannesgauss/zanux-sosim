@@ -1,3 +1,5 @@
+/* AI-generated: ATA PIO disk driver C FFI header (28-bit LBA, rep insw/outsw). */
+
 /**
  * @file ata.h
  * @brief Primary-bus ATA PIO disk driver (28-bit LBA, 512-byte sectors).

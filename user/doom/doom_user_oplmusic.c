@@ -1,3 +1,6 @@
+/*
+ * AI-generated: Freestanding Hardware OPL2/OPL3 MUS Music Driver for Doom on Zanux OS.
+ */
 //
 // Freestanding Hardware OPL2/OPL3 MUS Music Driver for Doom on Zanux OS
 //
@@ -59,6 +62,7 @@ static inline uint8_t OPL_PortRead(uint16_t port)
     return sys_opl_read(port);
 }
 
+/* Write an OPL2/OPL3 register (bit 8 selects the secondary OPL3 bank at base+2). */
 static void OPL_WriteRegister(int reg, int val)
 {
     uint16_t base = OPL_PORT_BASE;
@@ -430,6 +434,7 @@ static void ReplaceExistingVoice(void)
 // OPL Voice Frequency & Volume Calculations
 // -----------------------------------------------------------------------------
 
+/* Compute the OPL F-number and block (octave) bits for a voice's note, bend, and fine-tuning. */
 static unsigned int FrequencyForVoice(opl_voice_t *voice)
 {
     genmidi_voice_t *gm_voice;
@@ -505,6 +510,7 @@ static void LoadOperatorData(int op, genmidi_op_t *data, bool max_level, unsigne
     OPL_WriteRegister(OPL_REGS_WAVEFORM + op, data->waveform);
 }
 
+/* Program carrier/modulator operators and feedback/pan for a voice's GENMIDI patch. */
 static void SetVoiceInstrument(opl_voice_t *voice, genmidi_instr_t *instr, unsigned int instr_voice)
 {
     if (voice->current_instr == instr && voice->current_instr_voice == instr_voice)
@@ -528,6 +534,7 @@ static void SetVoiceInstrument(opl_voice_t *voice, genmidi_instr_t *instr, unsig
                     + 0x0f - (data->carrier.sustain & 0x0f);
 }
 
+/* Map MIDI channel + note velocity to OPL carrier (and additive modulator) attenuation. */
 static void SetVoiceVolume(opl_voice_t *voice, unsigned int volume)
 {
     voice->note_volume = volume;
@@ -787,6 +794,7 @@ static void OPL_InitRegisters(bool opl3)
     OPL_WriteRegister(OPL_REG_FM_MODE, 0x00);
 }
 
+/* Probe OPL2 vs OPL3 hardware using the standard AdLib Timer-1 overflow sequence. */
 static bool OPL_Detect(void)
 {
     // Reset timer 1 and 2
@@ -829,6 +837,7 @@ static bool OPL_Detect(void)
     return true;
 }
 
+/* Cache the WAD's GENMIDI lump and split it into 128 melodic + 47 percussion patches. */
 static bool LoadInstrumentTable(void)
 {
     int lumpnum = W_CheckNumForName("GENMIDI");
@@ -928,6 +937,7 @@ static void I_OPL_ResumeMusic(void)
     accum_ticks = 0;
 }
 
+/* Validate a Doom MUS lump ("MUS\x1A") and wrap its score slice in a mus_song_t handle. */
 static void *I_OPL_RegisterSong(void *data, int len)
 {
     if (!data || len < 16)
@@ -1026,6 +1036,7 @@ static bool I_OPL_MusicIsPlaying(void)
 // MUS Event Player (140 Hz Poll Routine)
 // -----------------------------------------------------------------------------
 
+/* Advance the active MUS score at 140 Hz using elapsed wall-clock milliseconds. */
 static void I_OPL_Poll(void)
 {
     if (!music_playing || music_paused || !current_song || !song_pos)

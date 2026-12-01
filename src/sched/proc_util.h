@@ -1,3 +1,4 @@
+/* AI-assisted: Author's PID hash table helpers; AI aligned with arch_proc.h and scheduler refactors. */
 #include "mem/pmm.h"
 #include "mem/kmalloc.h"
 #include "util/alias.h"
@@ -11,6 +12,7 @@ extern struct proc *proc_hash_table[PROC_HASH_TABLE_SIZE];
 extern ushort id_count;
 extern struct proc *current_proc;
 
+/* Knuth 32-bit multiplicative hash (golden ratio) mapping PID -> 256-bucket table. */
 #define GOLDEN_RATIO_32_SCALED 0x9E3779B9U
 static inline uint hash_table_id_gen(uint id)
 {

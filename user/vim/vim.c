@@ -1,3 +1,8 @@
+/*
+ * AI-generated: Ring 3 graphical Vim-like modal text editor for kernel-simso.
+ * Renders a 640x400 framebuffer UI with a file browser sidebar, lightweight JSON
+ * syntax highlighting, and NORMAL/INSERT/COMMAND/FILES modes.
+ */
 #include "syscall.h"
 #include <zgfx.h>
 #include <stdio.h>
@@ -98,6 +103,7 @@ static const char s_sc_shift[128] = {
 	'B','N','M','<','>','?', 0, '*', 0, ' ', 0,  0,  0,  0,  0,  0
 };
 
+/* Update the bottom-line status/feedback message and its color. */
 static void set_msg(const char *m, uint32_t col)
 {
 	size_t i = 0;
@@ -109,6 +115,7 @@ static void set_msg(const char *m, uint32_t col)
 	s_msg_col = col;
 }
 
+/* Reload the root directory listing into the sidebar file table. */
 static void refresh_files(void)
 {
 	s_nfiles = 0;
@@ -126,6 +133,7 @@ static void refresh_files(void)
 		s_file_sel = s_nfiles - 1U;
 }
 
+/* Return true for text-editable extensions highlighted in green in the sidebar. */
 static bool is_text_ext(const char *name)
 {
 	size_t n = strlen(name);
@@ -137,6 +145,7 @@ static bool is_text_ext(const char *name)
 	return false;
 }
 
+/* Split raw text bytes into s_lines, expanding tabs to 2 spaces and resetting cursor/scroll. */
 static void load_text_into_buffer(const char *text, size_t len)
 {
 	s_nlines = 0;
@@ -176,6 +185,7 @@ static void load_text_into_buffer(const char *text, size_t len)
 	s_dirty = false;
 }
 
+/* Read a file from disk into the edit buffer, or start an empty buffer if not found. */
 static void open_file(const char *name)
 {
 	size_t i = 0;
@@ -196,6 +206,7 @@ static void open_file(const char *name)
 	s_msg_col = C_GREEN;
 }
 
+/* Serialize s_lines into s_io_buf and write to disk; returns true on success. */
 static bool save_file(const char *override_name)
 {
 	if (override_name && override_name[0]) {
@@ -230,6 +241,7 @@ static bool save_file(const char *override_name)
 	return true;
 }
 
+/* Keep cursor within valid line/column bounds and adjust viewport scroll offsets. */
 static void clamp_cursor(void)
 {
 	if (s_nlines == 0) {
@@ -254,6 +266,7 @@ static void clamp_cursor(void)
 		s_scroll_x = s_cx - ED_COLS + 1U;
 }
 
+/* Insert a single character at the cursor position and shift the tail right. */
 static void insert_char(char ch)
 {
 	char *line = s_lines[s_cy];
@@ -266,6 +279,7 @@ static void insert_char(char ch)
 	s_dirty = true;
 }
 
+/* Split the current line at the cursor, preserving leading-space indentation. */
 static void insert_newline(void)
 {
 	if (s_nlines >= MAX_LINES)
@@ -296,6 +310,7 @@ static void insert_newline(void)
 	s_dirty = true;
 }
 
+/* Remove a line from the buffer (or clear line 0 if it is the only line). */
 static void delete_line(uint32_t row)
 {
 	if (s_nlines <= 1U) {
@@ -310,6 +325,7 @@ static void delete_line(uint32_t row)
 	s_dirty = true;
 }
 
+/* Delete the character before the cursor, or join with the previous line at column 0. */
 static void backspace_char(void)
 {
 	if (s_cx > 0) {
@@ -333,6 +349,7 @@ static void backspace_char(void)
 	}
 }
 
+/* Execute a ':' command (:q, :q!, :w, :wq, :e, :tpl, :new); returns true to exit editor. */
 static bool exec_command(void)
 {
 	char *p = s_cmd;
@@ -398,6 +415,7 @@ static bool exec_command(void)
 	return false;
 }
 
+/* Redraw the entire 640x400 editor UI (sidebar, gutter, text, cursor, status) and blit. */
 static void render_ui(void)
 {
 	struct zcanvas cv = { s_fb, FB_W, FB_H };
@@ -534,6 +552,7 @@ static void render_ui(void)
 	sys_fb_blit(s_fb, FB_W, FB_H);
 }
 
+/* Entry point called by start.S; opens initial file and runs the scancode event loop. */
 int vim_main(void)
 {
 	refresh_files();

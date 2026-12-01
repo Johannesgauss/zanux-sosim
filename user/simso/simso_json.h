@@ -1,3 +1,5 @@
+/* AI-generated: public interface for the freestanding SIMSO JSON test-case parser. */
+
 /**
  * @file simso_json.h
  * @brief Freestanding JSON loader for SIMSO test cases (shared by Ring 3 SIMSO.BIN and host CLI).

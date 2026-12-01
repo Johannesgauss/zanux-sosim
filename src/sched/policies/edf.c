@@ -1,3 +1,4 @@
+/* AI-generated: Scheduling policy stub for preemptive Earliest Deadline First (EDF). */
 #include "sim.h"
 
 int pick_edf(struct task *t, uint32_t n, int cur, uint32_t now, uint32_t q)

@@ -1,3 +1,5 @@
+/* AI-generated: Framebuffer text console C FFI header (Limine 32-bit FB + COM1 mirror). */
+
 /**
  * @file console.h
  * @brief Limine 32-bit framebuffer text console with COM1 serial mirroring.

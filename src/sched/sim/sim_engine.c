@@ -1,3 +1,4 @@
+/* AI-generated: Kernel-side simulation engine bridging sim_core.c to real Ring 3 worker processes on IRQ0. */
 #include "sched/sim/sim_engine.h"
 #include "fs/fat32.h"
 #include "mem/kmalloc.h"
@@ -75,6 +76,9 @@ static bool name_to_fat83(const char *in, char out[FAT32_FILENAME_SIZE])
 	return *in == '\0';
 }
 
+/* Ensure `in_sim->n` Ring 3 worker processes exist in `s_worker_pool`, reusing
+ * live workers whose binary matches `bin_name` and spawning new ones from FAT32
+ * (or the 2-byte `jmp .` fallback if WORKER.BIN is absent). */
 static bool ensure_workers(const struct sim *in_sim, bool *has_custom_bins)
 {
 	uint32_t needed = in_sim->n;
@@ -158,6 +162,10 @@ static bool ensure_workers(const struct sim *in_sim, bool *has_custom_bins)
 	return true;
 }
 
+/* Non-blocking simulation start (SYS_SIM_START): prepares Ring 3 workers and
+ * arms `s_state = SIM_STATE_RUNNING`, then returns immediately to Ring 3.
+ * Avoids blocking with `sti; hlt` in Ring 0 (which would corrupt the caller's
+ * Ring 3 `int_frame`); IRQ0 drives progress while `owner` polls via SYS_SIM_POLL. */
 int64_t sim_engine_start(const struct sim *in_sim, struct proc *owner)
 {
 	if (!in_sim || !owner || s_state == SIM_STATE_RUNNING)
@@ -184,6 +192,8 @@ int64_t sim_engine_start(const struct sim *in_sim, struct proc *owner)
 	return 0;
 }
 
+/* Non-blocking poll (SYS_SIM_POLL): copies a live snapshot while running (returns 0),
+ * or copies the final trace and resets `SIM_STATE_DONE -> SIM_STATE_IDLE` (returns 1). */
 int64_t sim_engine_poll(struct sim *out_sim)
 {
 	if (!out_sim)
@@ -206,6 +216,9 @@ bool sim_engine_is_active(void)
 	return s_state == SIM_STATE_RUNNING;
 }
 
+/* Called from proc_sched() on every 100 Hz IRQ0 while a simulation is active.
+ * Advances sim_core every `s_irq_pace` IRQs and alternates CPU time between the
+ * selected Ring 3 worker and `s_owner` (SIMSO.BIN) so the UI stays responsive. */
 struct proc *sim_engine_tick(void)
 {
 	if (s_state != SIM_STATE_RUNNING)
@@ -245,6 +258,8 @@ struct proc *sim_engine_tick(void)
 	return s_owner;
 }
 
+/* Hook called from proc_exit(): if a pooled Ring 3 worker exits on its own,
+ * clear its slot and notify sim_core so burst == 0 tasks complete cleanly. */
 void sim_engine_on_proc_exit(struct proc *proc)
 {
 	if (s_state != SIM_STATE_RUNNING || !proc)
@@ -259,6 +274,7 @@ void sim_engine_on_proc_exit(struct proc *proc)
 	}
 }
 
+/* Copy a Ring 3 worker's live mini-window canvas into its kernel slot buffer. */
 int64_t sim_engine_win_blit(struct proc *caller, const uint32_t *buf, uint32_t w, uint32_t h)
 {
 	if (!caller || !buf || w == 0 || h == 0)
@@ -284,6 +300,7 @@ int64_t sim_engine_win_blit(struct proc *caller, const uint32_t *buf, uint32_t w
 	return 0;
 }
 
+/* Read a worker slot's latest mini-window frame into SIMSO.BIN's buffer. */
 int64_t sim_engine_win_read(uint32_t slot, uint32_t *dst, uint32_t max_pixels)
 {
 	if (slot >= SIM_WIN_SLOTS || !dst)

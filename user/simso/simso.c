@@ -1,8 +1,11 @@
+/* AI-generated: Ring 3 SIMSO interactive scheduler UI, CLI parser, and live window compositor. */
+
 #include "syscall.h"
 #include "sim.h"
 #include "simso_json.h"
 #include <zgfx.h>
 
+/* Dimensions and maximum slot count for live Ring 3 child process preview windows. */
 #define LIVE_WIN_W     144U
 #define LIVE_WIN_H     72U
 #define LIVE_WIN_SLOTS 4U
@@ -13,6 +16,7 @@ static uint32_t s_fb[SIMSO_FB_W * SIMSO_FB_H];
 static uint32_t s_win_tmp[LIVE_WIN_W * LIVE_WIN_H];
 static char s_json_buf[8192];
 
+/* Copy up to 15 chars into a zero-padded 16-byte fixed buffer. */
 static void copy_str16(char dst[16], const char *src)
 {
 	int i = 0;
@@ -49,6 +53,7 @@ static uint32_t parse_u32(const char *s, uint32_t fallback)
 	return v;
 }
 
+/* Map an algorithm index ("0".."6") or name alias to its ALG_* enum, or -1 if invalid. */
 static int parse_alg(const char *s)
 {
 	if (!s || !s[0]) return -1;
@@ -64,6 +69,7 @@ static int parse_alg(const char *s)
 	return -1;
 }
 
+/* Populate the built-in 3-process fallback scenario (P1..P3) when no JSON file is available. */
 static void load_caso_base(struct sim *s, uint32_t alg)
 {
 	uint8_t *raw = (uint8_t *)s;
@@ -84,6 +90,7 @@ static void load_caso_base(struct sim *s, uint32_t alg)
 	s->tasks[2].arrival = 3; s->tasks[2].burst = 2; s->tasks[2].priority = 3; s->tasks[2].deadline = 20; s->tasks[2].num_pages = 3;
 }
 
+/* Read a JSON scenario from FAT32 and parse it into out. */
 static bool load_json_file(const char *path, struct sim *out)
 {
 	int64_t n = sys_read_file(path, s_json_buf, sizeof(s_json_buf) - 1);
@@ -93,6 +100,7 @@ static bool load_json_file(const char *path, struct sim *out)
 	return simso_parse_json(s_json_buf, (size_t)n, out);
 }
 
+/* Draw titled preview cards for up to LIVE_WIN_SLOTS tasks and blit their kernel-managed windows. */
 static void composite_live_windows(uint32_t *fb, const struct sim *s, uint32_t vis)
 {
 	uint32_t count = (s->n < LIVE_WIN_SLOTS) ? s->n : LIVE_WIN_SLOTS;
@@ -176,6 +184,7 @@ static void draw_frame(const struct sim *s, uint32_t vis)
 	sys_fb_blit(s_fb, SIMSO_FB_W, SIMSO_FB_H);
 }
 
+/* Launch a kernel-driven simulation and refresh the framebuffer at ~25 FPS until completion. */
 static int run_kernel_sim(uint32_t alg)
 {
 	copy_sim(&s_sim, &s_base_cfg);
@@ -196,6 +205,7 @@ static int run_kernel_sim(uint32_t alg)
 	return (r > 0) ? 0 : -1;
 }
 
+/* Entry point called from start.S: parses shell args, runs the simulation, and handles keyboard playback. */
 int simso_main(void)
 {
 	uint32_t alg = ALG_RR;

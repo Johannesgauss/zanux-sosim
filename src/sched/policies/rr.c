@@ -1,3 +1,4 @@
+/* AI-generated: Reference Round-Robin (RR) scheduling policy implementation for the SIMSO contract. */
 #include "sim.h"
 
 /* Reference Round-Robin implementation using `user_data` as a FIFO enqueue timestamp. */

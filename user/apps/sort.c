@@ -1,3 +1,7 @@
+/*
+ * AI-generated: Ring 3 bubble-sort visualizer demo for kernel-simso.
+ * Continuously shuffles and sorts 24 vertical bars on a 144x72 framebuffer.
+ */
 #include "syscall.h"
 
 #define W 144U
@@ -8,12 +12,14 @@ static uint32_t fb[W * H];
 static uint32_t arr[N_BARS];
 static uint32_t rng = 0x12345678U;
 
+/* Linear congruential PRNG (Numerical Recipes parameters). */
 static uint32_t next_rng(void)
 {
 	rng = rng * 1664525U + 1013904223U;
 	return rng;
 }
 
+/* Fill arr with linearly spaced bar heights and Fisher-Yates shuffle them. */
 static void shuffle(void)
 {
 	for (uint32_t i = 0; i < N_BARS; i++)
@@ -26,6 +32,7 @@ static void shuffle(void)
 	}
 }
 
+/* Render all bars highlighting the active comparison pair and sorted suffix; returns 1 on Esc/Q. */
 static int draw(uint32_t active_j, uint32_t sorted_from)
 {
 	for (uint32_t i = 0; i < W * H; i++)
@@ -48,6 +55,7 @@ static int draw(uint32_t active_j, uint32_t sorted_from)
 				fb[y * W + x] = col;
 		}
 	}
+	/* Prefer compositor window blit; fall back to direct framebuffer + Esc/Q poll. */
 	if (sys_win_blit(fb, W, H) < 0) {
 		sys_fb_blit(fb, W, H);
 		int32_t sc = sys_poll_scancode();
@@ -57,6 +65,7 @@ static int draw(uint32_t active_j, uint32_t sorted_from)
 	return 0;
 }
 
+/* Entry point called by start.S; steps bubble sort one comparison per frame. */
 int app_main(void)
 {
 	shuffle();

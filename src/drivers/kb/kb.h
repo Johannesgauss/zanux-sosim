@@ -1,3 +1,5 @@
+/* AI-generated: C FFI header for the PS/2 keyboard driver. */
+
 /**
  * @file kb.h
  * @brief PS/2 keyboard driver (IRQ1, Set-1 scancodes, 256-byte ring buffers).

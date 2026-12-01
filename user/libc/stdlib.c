@@ -1,13 +1,17 @@
+/* AI-generated: minimal freestanding stdlib (bump allocator, atoi, LCG PRNG, exit) for Zanux Ring 3 libc. */
+
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 #include "syscall.h"
 
+/* Prepended to each malloc block so realloc knows the original usable size. */
 struct alloc_hdr {
 	size_t size;
 	size_t _pad; /* Keep returned pointer 16-byte aligned for SSE. */
 };
 
+/* Allocate a 16-byte-aligned block from the kernel bump allocator. */
 void *malloc(size_t size)
 {
 	if (size == 0) size = 1;
@@ -43,6 +47,7 @@ void free(void *ptr)
 	(void)ptr; /* Bump allocator backed by sys_alloc; process memory is reclaimed on exit. */
 }
 
+/* Parse an optional sign and base-10 digits after leading whitespace. */
 int atoi(const char *s)
 {
 	if (!s) return 0;
@@ -63,6 +68,7 @@ int abs(int x)
 	return (x < 0) ? -x : x;
 }
 
+/* Linear congruential PRNG (glibc/ANSI constants), returning 15-bit values. */
 static uint32_t s_rng = 1;
 
 void srand(unsigned int seed)

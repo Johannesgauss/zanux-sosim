@@ -1,3 +1,4 @@
+/* AI-generated: Scheduling policy stub for the team's custom/autoral algorithm (SIMSO contract). */
 #include "sim.h"
 
 int pick_autoral(struct task *t, uint32_t n, int cur, uint32_t now, uint32_t q)

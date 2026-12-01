@@ -1,9 +1,12 @@
+/* AI-generated: Standard stream I/O syscalls (sys_write to framebuffer/COM1 console and non-blocking sys_read from PS/2 keyboard or COM1). */
 #include "sys/io.h"
 #include "util/alias.h"
 #include "drivers/gfx/console.h"
 #include "drivers/kb/kb.h"
 #include "drivers/port.h"
 
+/* Write bytes to the framebuffer console (mirrored to COM1). On FD_STDOUT,
+ * Form Feed ('\x0C') clears the screen; stdout is green and stderr is red. */
 int64_t sys_write(int fd, const char *buf, size_t count)
 {
 	if (!buf)
@@ -28,6 +31,9 @@ int64_t sys_write(int fd, const char *buf, size_t count)
 	return -1;
 }
 
+/* Non-blocking stdin read: drains available bytes from the PS/2 keyboard ring
+ * buffer (falling back to COM1 LSR 0x3FD / data 0x3F8) and returns immediately
+ * when empty or on newline so Ring 3 never stalls in Ring 0. */
 int64_t sys_read(int fd, char *buf, size_t count)
 {
 	if (fd != FD_STDIN || !buf)

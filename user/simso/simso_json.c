@@ -1,5 +1,8 @@
+/* AI-generated: freestanding recursive-descent JSON parser for SIMSO test cases. */
+
 #include "simso_json.h"
 
+/* Read-only byte cursor over the input JSON slice. */
 struct jcur {
 	const char *p;
 	const char *end;
@@ -44,6 +47,7 @@ static bool j_consume(struct jcur *c, char expected)
 	return false;
 }
 
+/* Parse a JSON string literal (handling basic escapes) into buf, or discard if buf is NULL. */
 static bool j_parse_string(struct jcur *c, char *buf, size_t cap)
 {
 	j_skip_ws(c);
@@ -67,6 +71,7 @@ static bool j_parse_string(struct jcur *c, char *buf, size_t cap)
 	return true;
 }
 
+/* Parse a JSON number as uint32_t, clamping negative values to 0 and ignoring fractional digits. */
 static bool j_parse_u32(struct jcur *c, uint32_t *out)
 {
 	j_skip_ws(c);
@@ -97,6 +102,7 @@ static bool j_parse_u32(struct jcur *c, uint32_t *out)
 	return true;
 }
 
+/* Skip an arbitrary JSON value so unknown keys do not break parsing. */
 static bool j_skip_value(struct jcur *c);
 
 static bool j_skip_object(struct jcur *c)
@@ -135,6 +141,7 @@ static bool j_skip_array(struct jcur *c)
 	}
 }
 
+/* Skip an arbitrary JSON value so unknown keys do not break parsing. */
 static bool j_skip_value(struct jcur *c)
 {
 	j_skip_ws(c);
@@ -155,6 +162,7 @@ static bool j_skip_value(struct jcur *c)
 	return true;
 }
 
+/* Parse one process object, accepting both Portuguese and English field aliases. */
 static bool j_parse_task(struct jcur *c, struct task *t)
 {
 	if (!j_consume(c, '{'))
@@ -234,6 +242,7 @@ static bool j_parse_tasks(struct jcur *c, struct sim *out)
 	}
 }
 
+/* Parse the root SIMSO JSON object into out, preserving out->alg and defaulting quantum to 2. */
 bool simso_parse_json(const char *json, size_t len, struct sim *out)
 {
 	if (!json || len == 0 || !out)

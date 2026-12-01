@@ -1,3 +1,5 @@
+/* AI-generated: 2D software Gantt chart and status-bar renderer for SIMSO (Ring 3 and host). */
+
 #include "sim.h"
 extern char font8x8_basic[128][8]; /* Provided by user/libc/zgfx.c */
 
@@ -5,6 +7,7 @@ static const char *s_alg_names[ALG_COUNT] = {
 	"FCFS", "SJF", "RR", "PRIO", "EDF", "CFS", "AUTORAL"
 };
 
+/* Clipped rectangle fill on a 32-bit 0x00RRGGBB framebuffer. */
 static void fill_rect(uint32_t *fb, uint32_t w, uint32_t h,
                       uint32_t x, uint32_t y, uint32_t rw, uint32_t rh, uint32_t col)
 {
@@ -63,6 +66,7 @@ static void draw_uint(uint32_t *fb, uint32_t w, uint32_t h,
 	draw_text(fb, w, h, x, y, buf, col);
 }
 
+/* Render the SIMSO header, Gantt timeline (up to vis ticks), deadline markers, and metrics bar. */
 void render_gantt(uint32_t *fb, uint32_t w, uint32_t h, const struct sim *s, uint32_t vis)
 {
 	if (!fb || !s || w == 0 || h == 0) return;

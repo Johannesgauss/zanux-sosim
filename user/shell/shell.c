@@ -1,5 +1,11 @@
+/*
+ * AI-generated: Ring 3 interactive mini-shell ("Zanux Mini-Shell") for kernel-simso.
+ * Provides basic filesystem inspection (ls, cat), screen clearing, and ELF program
+ * launching (simso, vim, doom, run) via kernel syscalls.
+ */
 #include "syscall.h"
 
+/* Freestanding string helpers (shell links without libc). */
 static size_t str_len(const char *s)
 {
 	size_t n = 0;
@@ -26,11 +32,13 @@ static int str_ncmp(const char *a, const char *b, size_t n)
 	return 0;
 }
 
+/* Write a NUL-terminated string to stdout (fd 1). */
 static void puts_stdout(const char *s)
 {
 	sys_write(1, s, str_len(s));
 }
 
+/* Print an unsigned 32-bit integer in decimal to stdout. */
 static void put_u32(uint32_t val)
 {
 	char tmp[16];
@@ -49,6 +57,7 @@ static void put_u32(uint32_t val)
 	}
 }
 
+/* Built-in `ls`: enumerate root directory entries and display sizes. */
 static void cmd_ls(void)
 {
 	char name[16];
@@ -67,6 +76,7 @@ static void cmd_ls(void)
 	}
 }
 
+/* Built-in `cat`: query file size, allocate buffer, read, and write to stdout. */
 static void cmd_cat(const char *path)
 {
 	int64_t sz = sys_read_file(path, NULL, 0);
@@ -92,11 +102,13 @@ static void cmd_cat(const char *path)
 	}
 }
 
+/* Built-in `clear`: send form-feed (0x0C) to clear the kernel console. */
 static void cmd_clear(void)
 {
 	sys_write(1, "\x0C", 1);
 }
 
+/* Blocking line reader with local echo, backspace editing, and Ctrl+L redraw. */
 static size_t read_line(char *buf, size_t max_len)
 {
 	size_t len = 0;
@@ -133,6 +145,7 @@ static size_t read_line(char *buf, size_t max_len)
 	return len;
 }
 
+/* Shell REPL entry point called by start.S; parses commands and dispatches syscalls. */
 int shell_main(void)
 {
 	char line[128];

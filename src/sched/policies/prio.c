@@ -1,3 +1,4 @@
+/* AI-generated: Scheduling policy stub for preemptive Static Priority scheduling (1 = highest). */
 #include "sim.h"
 
 int pick_prio(struct task *t, uint32_t n, int cur, uint32_t now, uint32_t q)

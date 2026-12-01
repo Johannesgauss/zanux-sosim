@@ -1,3 +1,4 @@
+/* AI-generated: Declarations and Doxygen documentation for process, file, graphics, audio, and SIMSO syscalls. */
 /**
  * @file exec.h
  * @brief Process spawning, user memory, FAT32 file access, graphics, input,

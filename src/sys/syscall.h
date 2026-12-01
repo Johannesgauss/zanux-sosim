@@ -1,3 +1,4 @@
+/* AI-generated: Kernel syscall number definitions (0..18) and dispatch table interface. */
 /**
  * @file syscall.h
  * @brief Kernel syscall numbers and dispatch table declarations.

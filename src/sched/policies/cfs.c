@@ -1,3 +1,4 @@
+/* AI-generated: Scheduling policy stub for simplified Completely Fair Scheduler (CFS) using fixed-point vruntime. */
 #include "sim.h"
 
 int pick_cfs(struct task *t, uint32_t n, int cur, uint32_t now, uint32_t q)

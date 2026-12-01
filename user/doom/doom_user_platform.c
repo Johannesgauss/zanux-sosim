@@ -1,3 +1,8 @@
+/*
+ * AI-generated: Ring 3 platform glue for doomgeneric on kernel-simso.
+ * Bridges framebuffer blitting, PS/2 scancode input, millisecond timing,
+ * an 8-channel 11025 Hz PCM SFX mixer (Sound Blaster 16), and doom_user_main.
+ */
 #include "doomtype.h"
 #include "doomgeneric.h"
 #include "doomkeys.h"
@@ -14,6 +19,7 @@ extern int doom_entry_main(int argc, char **argv);
 
 static bool s_e0_prefix = false;
 
+/* Translate a PS/2 Set-1 scancode (with optional 0xE0 extended prefix) to a Doom keycode. */
 static unsigned char scancode_to_doomkey(uint8_t sc, bool e0)
 {
 	if (e0) {
@@ -76,12 +82,14 @@ void DG_Init(void)
 {
 }
 
+/* Blit doomgeneric's 32-bit ARGB screen buffer to the kernel framebuffer. */
 void DG_DrawFrame(void)
 {
 	if (DG_ScreenBuffer)
 		sys_fb_blit(DG_ScreenBuffer, DOOMGENERIC_RESX, DOOMGENERIC_RESY);
 }
 
+/* Busy-wait for the specified number of milliseconds using the kernel tick counter. */
 void DG_SleepMs(uint32_t ms)
 {
 	uint32_t start = sys_ticks_ms();
@@ -90,11 +98,13 @@ void DG_SleepMs(uint32_t ms)
 	}
 }
 
+/* Return monotonic milliseconds since boot for Doom's game loop timer. */
 uint32_t DG_GetTicksMs(void)
 {
 	return sys_ticks_ms();
 }
 
+/* Drain PS/2 scancodes from the kernel queue until a mapped Doom key event is found. */
 int DG_GetKey(int *pressed, unsigned char *doomKey)
 {
 	for (;;) {
@@ -133,6 +143,7 @@ void DG_ReadInput(void)
 {
 }
 
+/* Report a fatal Doom error to stderr (fd 2) and terminate the process. */
 void doom_panic_screen(const char *msg)
 {
 	if (msg) {
@@ -168,6 +179,7 @@ static uint8_t s_mix_buf[SFX_MIX_CHUNK];
 static uint32_t s_mix_pending = 0;
 static uint32_t s_mix_off = 0;
 
+/* Mix active SFX channels into unsigned 8-bit PCM chunks and stream to SB16. */
 static void mix_and_feed_sb16(void)
 {
 	/* Try to drain any leftover bytes from the previous chunk first. */
@@ -264,6 +276,7 @@ static void pcsound_update_params(int ch, int vol, int sep)
 	s_ch[ch].vol = vol;
 }
 
+/* Load a DMX digital SFX lump from the WAD and arm the requested mixer channel. */
 static int pcsound_start(sfxinfo_t *sfxinfo, int ch, int vol, int sep)
 {
 	(void)sep;
@@ -348,6 +361,7 @@ sound_module_t sound_pcsound_module = {
 	pcsound_cache,
 };
 
+/* Silence audio devices and terminate the Ring 3 process. */
 void exit(int status)
 {
 	sys_audio_write(NULL, 0);
@@ -355,6 +369,7 @@ void exit(int status)
 	sys_exit(status);
 }
 
+/* Entry point called by start.S; invokes doomgeneric with the bundled shareware WAD. */
 int doom_user_main(void)
 {
 	static char arg0[] = "doom";

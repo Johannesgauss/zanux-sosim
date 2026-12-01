@@ -1,3 +1,4 @@
+/* AI-generated: Scheduling policy stub for non-preemptive Shortest Job First (SJF). */
 #include "sim.h"
 
 int pick_sjf(struct task *t, uint32_t n, int cur, uint32_t now, uint32_t q)

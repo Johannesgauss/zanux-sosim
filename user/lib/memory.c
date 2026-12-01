@@ -1,6 +1,9 @@
+/* AI-generated: freestanding byte-level memory routines for Ring 3 user programs. */
+
 #include <stddef.h>
 #include <stdint.h>
 
+/* Copy n non-overlapping bytes from src to dest. */
 void *memcpy(void *restrict dest, const void *restrict src, size_t n)
 {
 	uint8_t *d = (uint8_t *)dest;
@@ -10,6 +13,7 @@ void *memcpy(void *restrict dest, const void *restrict src, size_t n)
 	return dest;
 }
 
+/* Fill n bytes at s with byte value c. */
 void *memset(void *s, int c, size_t n)
 {
 	uint8_t *p = (uint8_t *)s;
@@ -18,6 +22,7 @@ void *memset(void *s, int c, size_t n)
 	return s;
 }
 
+/* Overlap-safe byte copy: copies forward when dest < src, backward when dest > src. */
 void *memmove(void *dest, const void *src, size_t n)
 {
 	uint8_t *d = (uint8_t *)dest;
@@ -32,6 +37,7 @@ void *memmove(void *dest, const void *src, size_t n)
 	return dest;
 }
 
+/* Lexicographically compare n unsigned bytes; returns 0 if equal. */
 int memcmp(const void *s1, const void *s2, size_t n)
 {
 	const uint8_t *a = (const uint8_t *)s1;

@@ -1,3 +1,4 @@
+/* AI-generated: Frozen single-header simulation contract shared by the Zanux kernel, scheduling policies, Ring 3 UI, and host test harnesses. */
 /**
  * @file sim.h
  * @brief Single frozen contract shared by Zanux kernel, scheduling policies, host tests, and Ring 3 UI.

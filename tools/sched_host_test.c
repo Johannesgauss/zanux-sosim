@@ -1,3 +1,5 @@
+/* AI-generated: host-side unit harness exercising all SIMSO scheduling algorithms on built-in scenarios. */
+
 #include "sim.h"
 #include <stdio.h>
 #include <string.h>
@@ -6,6 +8,7 @@ static const char *s_alg_names[ALG_COUNT] = {
 	"FCFS", "SJF", "RR", "PRIO", "EDF", "CFS", "AUTORAL"
 };
 
+/* Build the 3-process baseline scenario (P1..P3) used to compare all 7 algorithms. */
 static struct sim make_caso_base(enum alg_id alg)
 {
 	struct sim s;
@@ -21,6 +24,7 @@ static struct sim make_caso_base(enum alg_id alg)
 	return s;
 }
 
+/* Build a 2-process scenario with a gap between arrivals to verify idle-tick handling. */
 static struct sim make_caso_idle(enum alg_id alg)
 {
 	struct sim s;
@@ -34,6 +38,7 @@ static struct sim make_caso_idle(enum alg_id alg)
 	return s;
 }
 
+/* Execute the simulation to completion and print its ASCII Gantt timeline and metrics table. */
 static void run_and_print(const char *label, struct sim s)
 {
 	if (!sim_init(&s)) return;

@@ -1,3 +1,4 @@
+/* AI-generated: Kernel simulation engine interface for IRQ0 worker scheduling and Ring 3 mini-window blitting. */
 /**
  * @file sim_engine.h
  * @brief Kernel-side simulation engine driving real Ring 3 worker processes on IRQ0.

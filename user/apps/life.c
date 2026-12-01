@@ -1,3 +1,8 @@
+/*
+ * AI-generated: Ring 3 Conway's Game of Life graphical demo for kernel-simso.
+ * Renders a toroidal cellular automaton to a 144x72 ARGB framebuffer and blits
+ * to the compositor window (or full framebuffer fallback).
+ */
 #include "syscall.h"
 
 #define W 144U
@@ -10,12 +15,14 @@ static uint8_t grid[GH][GW];
 static uint8_t next_grid[GH][GW];
 static uint32_t rng = 0xCAFEBABEU;
 
+/* Linear congruential PRNG (Numerical Recipes parameters). */
 static uint32_t next_rng(void)
 {
 	rng = rng * 1664525U + 1013904223U;
 	return rng;
 }
 
+/* Populate the grid with ~31% live cells (5/16 probability). */
 static void seed_grid(void)
 {
 	for (uint32_t y = 0; y < GH; y++) {
@@ -24,6 +31,7 @@ static void seed_grid(void)
 	}
 }
 
+/* Advance one Game of Life generation with wrap-around edges; reseed if nearly dead. */
 static void step_life(void)
 {
 	uint32_t alive = 0;
@@ -52,6 +60,7 @@ static void step_life(void)
 		seed_grid();
 }
 
+/* Rasterize each cell as a 4x4 tile with a 1px grid border; returns 1 on Esc/Q exit. */
 static int draw(uint32_t gen)
 {
 	uint32_t cell_col = ((gen & 1U) == 0U) ? 0x002ECC71U : 0x0000E5FFU;
@@ -65,6 +74,7 @@ static int draw(uint32_t gen)
 			}
 		}
 	}
+	/* Prefer compositor window blit; fall back to direct framebuffer + Esc/Q poll. */
 	if (sys_win_blit(fb, W, H) < 0) {
 		sys_fb_blit(fb, W, H);
 		int32_t sc = sys_poll_scancode();
@@ -74,6 +84,7 @@ static int draw(uint32_t gen)
 	return 0;
 }
 
+/* Entry point called by start.S; runs the simulation loop indefinitely until exit. */
 int app_main(void)
 {
 	seed_grid();
@@ -83,6 +94,7 @@ int app_main(void)
 		if (draw(gen++))
 			return 0;
 		step_life();
+		/* Periodically reseed to prevent static/oscillating patterns from stalling the demo. */
 		if ((gen % 60U) == 0U)
 			seed_grid();
 

@@ -1,3 +1,8 @@
+/*
+ * AI-generated: Freestanding minimal C standard library shim for Ring 3 DOOM on kernel-simso.
+ * Provides bump-backed malloc/realloc, string/ctype/number utilities, an in-memory
+ * WAD-backed stdio layer (fopen/fread/fseek/stat), vsnprintf/printf, and sscanf.
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +19,7 @@ FILE *stdin  = &s_stdio_streams[0];
 FILE *stdout = &s_stdio_streams[1];
 FILE *stderr = &s_stdio_streams[2];
 
+/* Header prepended to every malloc block so realloc can recover the previous size. */
 struct alloc_hdr {
 	size_t size;
 	uint64_t magic;
@@ -35,6 +41,7 @@ static void serial_out_str(const char *s)
 	}
 }
 
+/* Allocate memory from the kernel bump heap with a size/magic prefix header. */
 void *malloc(size_t size)
 {
 	if (size == 0)
@@ -48,6 +55,7 @@ void *malloc(size_t size)
 	return (void *)(hdr + 1);
 }
 
+/* No-op free: Ring 3 bump allocator reclaims all memory on process exit. */
 void free(void *ptr)
 {
 	(void)ptr;
@@ -62,6 +70,7 @@ void *calloc(size_t nmemb, size_t size)
 	return p;
 }
 
+/* Grow an allocation by copying old_size bytes from the alloc_hdr into a new block. */
 void *realloc(void *ptr, size_t size)
 {
 	if (!ptr)
@@ -236,6 +245,7 @@ long labs(long j)
 	return (j < 0) ? -j : j;
 }
 
+/* Parse a signed integer with optional sign and 0x/0 base autodetection. */
 long strtol(const char *nptr, char **endptr, int base)
 {
 	const char *s = nptr;
@@ -322,6 +332,7 @@ char *getenv(const char *name)
 	return NULL;
 }
 
+/* In-place insertion sort used to satisfy Doom's qsort calls without recursion. */
 void qsort(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *))
 {
 	if (nmemb < 2 || size == 0)
@@ -347,6 +358,7 @@ void qsort(void *base, size_t nmemb, size_t size, int (*compar)(const void *, co
 static uint8_t *s_wad_buf = NULL;
 static size_t s_wad_size = 0;
 
+/* Lazily load and cache the entire WAD file in memory on first access. */
 static bool get_wad_file(const char *path, const uint8_t **out_data, size_t *out_size)
 {
 	if (!s_wad_buf) {
@@ -375,6 +387,7 @@ static bool is_wad_path(const char *path)
 	return false;
 }
 
+/* Read-only fopen shim that serves cached .wad files from memory. */
 FILE *fopen(const char *path, const char *mode)
 {
 	if (!path || !mode)
@@ -521,6 +534,7 @@ static void append_char(char *buf, size_t size, size_t *idx, char c)
 	(*idx)++;
 }
 
+/* Minimal printf-family formatter supporting %c, %s, %d/%i/%u/%x/%X/%o/%p, width, and precision. */
 int vsnprintf(char *str, size_t size, const char *format, va_list ap)
 {
 	size_t idx = 0;
@@ -747,6 +761,7 @@ int puts(const char *s)
 	return 0;
 }
 
+/* Minimal sscanf supporting whitespace, literals, %d/%i/%x/%o integers, and %s tokens. */
 int sscanf(const char *str, const char *format, ...)
 {
 	if (!str || !format)

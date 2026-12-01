@@ -1,3 +1,4 @@
+/* AI-generated: Ring 3 system call implementations (process spawn, user memory, FAT32 I/O, framebuffer blit, input, audio, and SIMSO bridge). */
 #include "sys/exec.h"
 #include "util/alias.h"
 #include "util/memory.h"
@@ -50,6 +51,9 @@ static bool to_fat83(const char *in, char out[FAT32_FILENAME_SIZE])
 	return *in == '\0';
 }
 
+/* Load a flat Ring 3 binary from the FAT32 root directory, stash any trailing
+ * CLI arguments for sys_get_args(), spawn the child process, and block the
+ * caller (PROC_BLOCK) until the child terminates in proc_exit(). */
 int64_t sys_exec(const char *name)
 {
 	if (!name || !name[0])
@@ -98,6 +102,8 @@ int64_t sys_alloc(size_t size)
 	return (int64_t)(uintptr_t)usr_kmalloc(size);
 }
 
+/* Read a file from the FAT32 root directory, or query its byte size without
+ * reading data clusters when dst == NULL or max_len == 0. */
 int64_t sys_read_file(const char *name, void *dst, size_t max_len)
 {
 	if (!name || !name[0])
@@ -126,6 +132,9 @@ int64_t sys_read_file(const char *name, void *dst, size_t max_len)
 	return (int64_t)to_copy;
 }
 
+/* Blit a 32-bit RGB buffer to the Limine framebuffer with integer upscaling
+ * and centering. Stages each scaled scanline in cached RAM (`s_row_buf`) and
+ * writes 64-bit chunks to VRAM to avoid slow uncached framebuffer reads. */
 int64_t sys_fb_blit(const uint32_t *buf, uint32_t w, uint32_t h)
 {
 	if (!buf || w == 0 || h == 0 || !framebuffer_request.response || framebuffer_request.response->framebuffer_count < 1)
@@ -250,6 +259,8 @@ static void format_fat83(const uint8_t raw[11], char out[16])
 	out[pos] = '\0';
 }
 
+/* Enumerate valid FAT32 root directory entries by 0-based index, skipping
+ * deleted (0xE5), LFN (0x0F), and volume-label (0x08) entries. */
 int64_t sys_readdir(size_t index, char name_out[16], uint32_t *size_out)
 {
 	if (!name_out)
@@ -284,6 +295,7 @@ int64_t sys_readdir(size_t index, char name_out[16], uint32_t *size_out)
 
 #include "sched/sim/sim_engine.h"
 
+/* Non-blocking simulation bridge: arm the IRQ0 engine and poll live/final traces. */
 int64_t sys_sim_start(const void *cfg)
 {
 	return sim_engine_start((const struct sim *)cfg, current_proc);

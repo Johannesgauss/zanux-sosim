@@ -1,3 +1,6 @@
+/* AI-assisted: author's arch_proc_init base; AI extracted x86_64 CR3, iretq frame,
+ * FPU/SSE (FXSAVE/FXRSTOR), and hlt helpers from proc.c. */
+
 #ifndef ARCH_INT_ARCH_PROC_H
 #define ARCH_INT_ARCH_PROC_H
 
@@ -8,6 +11,8 @@
 #include "arch/gdt_macros.h"
 #include <stdbool.h>
 
+/* Per-process x86_64 architectural state: page-table root, saved interrupt frame,
+ * and a 512-byte FXSAVE area (+16 bytes padding to guarantee 16-byte alignment). */
 struct arch_proc {
 	phy_t cr3;
 	struct int_frame intf;
@@ -104,6 +109,8 @@ static inline void arch_addr_space_restore(phy_t cr3)
 
 // TODO modify name
 // btw optimize it as well
+/* Allocate a fresh PML4 for a new process: zero the lower half (user space, entries 0..255),
+ * share the upper half (kernel space, entries 256..511) from the active PML4, and switch CR3. */
 static inline void arch_proc_init(struct arch_proc *ctx)
 {
 	virt_array cur_pml4 = phy_to_virt(arch_addr_space_save() & GET_PHY_ADDR);
@@ -149,6 +156,7 @@ static inline void arch_proc_setup_frame(struct arch_proc *ctx, virt_t entry, vi
 	ctx->intf.hw.rip = entry;
 }
 
+/* Return non-zero if the interrupted execution context was Ring 3 user code. */
 static inline int in_user_mode(struct int_frame *intf)
 {
 	return (uint64_t)intf->hw.cs == GDT_USER_CODE;

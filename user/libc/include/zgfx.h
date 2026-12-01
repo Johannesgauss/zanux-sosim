@@ -1,3 +1,5 @@
+/* AI-generated: 2D graphics and UI widget library public header for Zanux Ring 3 apps and host tools. */
+
 /**
  * @file zgfx.h
  * @brief Lightweight 2D graphics & UI widget library for Zanux Ring 3 apps (and host PPM previews).

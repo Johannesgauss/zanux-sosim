@@ -1,4 +1,5 @@
-#include "sim.h"
+/* AI-generated: Shared discrete-tick scheduling engine compiled identically in both the Zanux kernel and host test harnesses. */
+#include "sched/contract/sim.h"
 #include <stddef.h>
 
 static int dispatch_policy(struct sim *s)
@@ -15,6 +16,8 @@ static int dispatch_policy(struct sim *s)
 	}
 }
 
+/* Validate inputs and reset all runtime cursors, Gantt arrays, and per-task
+ * metrics before starting a simulation run. */
 bool sim_init(struct sim *s)
 {
 	if (!s || s->n == 0 || s->n > SIM_MAX_TASKS || s->alg >= ALG_COUNT)
@@ -64,6 +67,11 @@ static void record_tick(struct sim *s, enum tick_kind kind, int idx)
 	}
 }
 
+/* Advance the simulation by one discrete tick (`s->now`).
+ * Runs: arrival admission -> pending context-switch overhead -> policy pick ->
+ * preemption/switch accounting -> 1-tick execution & metric updates.
+ * Sets `*active_task` to the executing task index (or -1 on idle/overhead).
+ * Returns false once all tasks finish or SIM_MAX_TICKS is reached. */
 bool sim_step(struct sim *s, int *active_task)
 {
 	if (active_task)
@@ -117,7 +125,9 @@ bool sim_step(struct sim *s, int *active_task)
 		return true;
 	}
 
-	/* 4. Context switch detection & overhead. */
+	/* 4. Context switch detection & overhead.
+	 * A switch occurs whenever the selected task differs from `s->last`.
+	 * If the previous task was still TASK_RUNNING, count it as a preemption. */
 	if (s->last >= 0 && next != s->last) {
 		s->ctx_switches++;
 		if (s->cur == s->last && s->tasks[s->last].state == TASK_RUNNING) {
@@ -157,6 +167,7 @@ bool sim_step(struct sim *s, int *active_task)
 	if (t->start == 0xFFFFFFFFU)
 		t->start = s->now;
 
+	/* Record TICK_MISS when executing at or after the absolute deadline. */
 	record_tick(s, (s->now >= t->deadline) ? TICK_MISS : TICK_EXEC, s->cur);
 	if (active_task)
 		*active_task = s->cur;
@@ -169,6 +180,7 @@ bool sim_step(struct sim *s, int *active_task)
 	t->vruntime += prio * CFS_SCALE;
 	s->now++;
 
+	/* Finalize fixed-burst task metrics (`ok` = completed on or before deadline). */
 	if (t->burst > 0 && t->remaining == 0) {
 		t->state = TASK_DONE;
 		t->finish = s->now;
@@ -187,6 +199,8 @@ bool sim_step(struct sim *s, int *active_task)
 	return true;
 }
 
+/* Complete a real Ring 3 task that exited via sys_exit() (used for burst == 0
+ * tasks whose runtime is determined dynamically from their Gantt ticks). */
 void sim_notify_exit(struct sim *s, uint32_t idx)
 {
 	if (!s || s->finished || idx >= s->n)

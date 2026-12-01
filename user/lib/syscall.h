@@ -1,9 +1,12 @@
+/* AI-generated: x86-64 SYSCALL ABI numbers and inline user-space wrappers for Zanux Ring 3 programs. */
+
 #ifndef USER_LIB_SYSCALL_H
 #define USER_LIB_SYSCALL_H
 
 #include <stddef.h>
 #include <stdint.h>
 
+/* Kernel syscall numbers (passed in RAX; args in RDI, RSI, RDX). */
 #define SYS_EXIT          0
 #define SYS_WRITE         1
 #define SYS_READ          2
@@ -24,6 +27,7 @@
 #define SYS_WIN_READ      17
 #define SYS_WRITE_FILE    18
 
+/* Raw x86-64 SYSCALL helpers (RCX and R11 are clobbered by the CPU instruction). */
 static inline int64_t syscall0(uint64_t num)
 {
 	int64_t ret;
@@ -60,6 +64,7 @@ static inline int64_t syscall3(uint64_t num, uint64_t a1, uint64_t a2, uint64_t 
 	return ret;
 }
 
+/* Typed wrappers around kernel syscalls for I/O, memory, display, audio, and SIMSO. */
 static inline void sys_exit(int code)
 {
 	syscall1(SYS_EXIT, (uint64_t)code);
