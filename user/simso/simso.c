@@ -177,23 +177,69 @@ static void composite_live_windows(uint32_t *fb, const struct sim *s, uint32_t v
 	}
 }
 
+/* Key hints, drawn in the free strip that render_gantt() leaves under the bottom panel.
+ * Keep this list in sync with the key handling in simso_main(). */
+static void draw_key_hints(void)
+{
+	static const struct { const char *key; const char *what; } hints[] = {
+		{ "ESPACO", "passo" },
+		{ "ENTER",  "completo" },
+		{ "1-7",    "algoritmo" },
+		{ "A",      "animacao" },
+		{ "ESC",    "sair" },
+	};
+	struct zcanvas cv = { s_fb, SIMSO_FB_W, SIMSO_FB_H };
+	uint32_t x = 24U, y = SIMSO_FB_H - 14U;
+
+	for (uint32_t i = 0; i < sizeof(hints) / sizeof(hints[0]); i++) {
+		uint32_t klen = 0, wlen = 0;
+		while (hints[i].key[klen]) klen++;
+		while (hints[i].what[wlen]) wlen++;
+		zgfx_text(&cv, x, y, hints[i].key, COL_TEXT, 1);
+		x += (klen + 1U) * 8U; /* key + one space; the font is 8 px wide */
+		zgfx_text(&cv, x, y, hints[i].what, COL_MISS, 1);
+		x += wlen * 8U + 24U;  /* label + gap before the next hint */
+	}
+}
+
 static void draw_frame(const struct sim *s, uint32_t vis)
 {
 	render_gantt(s_fb, SIMSO_FB_W, SIMSO_FB_H, s, vis);
 	composite_live_windows(s_fb, s, vis);
+	draw_key_hints();
 	sys_fb_blit(s_fb, SIMSO_FB_W, SIMSO_FB_H);
 }
 
-/* Launch a kernel-driven simulation and refresh the framebuffer at ~25 FPS until completion. */
-static int run_kernel_sim(uint32_t alg)
+#define RUN_KEY 1 /* run_kernel_sim() stopped waiting because a hotkey was pressed */
+
+/* Scancodes that must react at once, even while a simulation is still running. */
+static bool is_hotkey(int32_t sc)
+{
+	return sc == 0x01 || sc == 0x10          /* Esc / Q */
+	    || (sc >= 0x02 && sc <= 0x08)        /* 1-7: algorithm */
+	    || sc == 0x39 || sc == 0x1C          /* Space / Enter */
+	    || sc == 0x1E;                       /* A: live animation */
+}
+
+/* Starts the simulation in the kernel and draws it while it runs. With `live` the kernel
+ * paces each tick (~240 ms) so the real Ring 3 windows can be watched; without it the
+ * simulation runs at full speed. Returns 0 when it finished, -1 on error, or RUN_KEY
+ * (with *key set) if a hotkey was pressed before it finished. */
+static int run_kernel_sim(uint32_t alg, bool live, int32_t *key)
 {
 	copy_sim(&s_sim, &s_base_cfg);
 	s_sim.alg = alg;
-	if (sys_sim_start(&s_sim) < 0) return -1;
+	if (sys_sim_start(&s_sim, live ? SIM_START_LIVE : 0) < 0) return -1;
 
 	uint32_t last_draw_ms = 0;
 	int64_t r;
 	while ((r = sys_sim_poll(&s_sim)) == 0) {
+		int32_t sc = sys_poll_scancode();
+		if (sc > 0 && !(sc & 0x80) && is_hotkey(sc)) {
+			*key = sc;
+			return RUN_KEY;
+		}
+
 		uint32_t now_ms = sys_ticks_ms();
 		if (now_ms - last_draw_ms >= 40U) {
 			draw_frame(&s_sim, s_sim.now);
@@ -205,9 +251,63 @@ static int run_kernel_sim(uint32_t alg)
 	return (r > 0) ? 0 : -1;
 }
 
+/* What the screen should show once a simulation is ready. */
+enum view { VIEW_DEFAULT = 0, VIEW_STEP, VIEW_FULL };
+
+/* Applies the view requested by a key pressed during the run. */
+static void apply_view(enum view v, uint32_t *vis, uint32_t *delay_ms)
+{
+	if (v == VIEW_STEP) {
+		*delay_ms = 0;
+		*vis = 1;
+	} else if (v == VIEW_FULL) {
+		*delay_ms = 0;
+		*vis = s_sim.total_ticks;
+	}
+}
+
+/* Runs the simulation and reacts to keys pressed while it runs:
+ *   1-7        restart at once, at full speed, with that algorithm;
+ *   A          restart the current algorithm with the live animation;
+ *   Space      cut the animation short and show the result in step-by-step mode;
+ *   Enter      cut the animation short and show the full result;
+ *   Esc / Q    quit.
+ * `live` says whether the first run is animated; any restart caused by a key is fast
+ * (except A), so those keys answer immediately.
+ * Returns 0 when a result is ready, 1 to quit, -1 on error. *alg may change. */
+static int run_interactive(uint32_t *alg, enum view *view, bool live)
+{
+	*view = VIEW_DEFAULT;
+	for (;;) {
+		int32_t key = 0;
+		int r = run_kernel_sim(*alg, live, &key);
+		if (r != RUN_KEY)
+			return r;
+		live = false; /* a restart is fast unless the key below asks for the animation */
+		if (key == 0x01 || key == 0x10) {
+			return 1;
+		} else if (key >= 0x02 && key <= 0x08) {
+			*alg = (uint32_t)(key - 0x02);
+			*view = VIEW_DEFAULT;
+		} else if (key == 0x1E) {
+			live = true;
+			*view = VIEW_DEFAULT;
+		} else if (key == 0x39) {
+			*view = VIEW_STEP;
+		} else if (key == 0x1C) {
+			*view = VIEW_FULL;
+		}
+	}
+}
+
 /* Entry point called from start.S: parses shell args, runs the simulation, and handles keyboard playback. */
 int simso_main(void)
 {
+	/* Drop key events queued before this program started: the command line typed in the
+	 * shell (its spaces, digits and Enter) would otherwise be read as the Space / 1-7 /
+	 * Enter hotkeys below and change the algorithm or the step mode on its own. */
+	while (sys_poll_scancode() > 0) {}
+
 	uint32_t alg = ALG_RR;
 	uint32_t delay_ms = 0;
 	int has_seed = 0;
@@ -268,9 +368,13 @@ int simso_main(void)
 	if (has_quantum) s_base_cfg.quantum = quantum_override;
 	if (has_overhead) s_base_cfg.overhead = overhead_override;
 
-	if (run_kernel_sim(alg) != 0) return 1;
+	enum view view;
+	int rr = run_interactive(&alg, &view, true); /* the first run is the live animation */
+	if (rr < 0) return 1;
+	if (rr > 0) return 0; /* Esc / Q pressed during the first run */
 
 	uint32_t vis = (delay_ms > 0 && s_sim.total_ticks > 0) ? 1 : s_sim.total_ticks;
+	apply_view(view, &vis, &delay_ms);
 	uint32_t last_step_ms = sys_ticks_ms();
 	draw_frame(&s_sim, vis);
 
@@ -289,10 +393,17 @@ int simso_main(void)
 		int32_t sc = sys_poll_scancode();
 		if (sc > 0 && !(sc & 0x80)) {
 			if (sc == 0x01 || sc == 0x10) return 0; /* ESC / Q */
-			else if (sc >= 0x02 && sc <= 0x08) {
-				alg = (uint32_t)(sc - 0x02);
-				if (run_kernel_sim(alg) == 0) {
+			else if ((sc >= 0x02 && sc <= 0x08) || sc == 0x1E) {
+				/* 1-7: switch algorithm (fast). A: replay the current one, animated. */
+				bool live = (sc == 0x1E);
+				if (!live)
+					alg = (uint32_t)(sc - 0x02);
+				enum view v;
+				int rr2 = run_interactive(&alg, &v, live);
+				if (rr2 > 0) return 0; /* Esc / Q pressed while it ran */
+				if (rr2 == 0) {
 					vis = (delay_ms > 0 && s_sim.total_ticks > 0) ? 1 : s_sim.total_ticks;
+					apply_view(v, &vis, &delay_ms);
 					last_step_ms = sys_ticks_ms();
 					dirty = 1;
 				}

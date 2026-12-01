@@ -162,14 +162,33 @@ static bool ensure_workers(const struct sim *in_sim, bool *has_custom_bins)
 	return true;
 }
 
+/* Stop the running simulation and park every worker, like the normal end of a run. */
+static void abort_running(void)
+{
+	s_state = SIM_STATE_IDLE;
+	s_active_slot = -1;
+	for (uint32_t i = 0; i < s_worker_pool_count; i++) {
+		if (s_worker_pool[i])
+			s_worker_pool[i]->state = PROC_BLOCK;
+	}
+}
+
 /* Non-blocking simulation start (SYS_SIM_START): prepares Ring 3 workers and
  * arms `s_state = SIM_STATE_RUNNING`, then returns immediately to Ring 3.
  * Avoids blocking with `sti; hlt` in Ring 0 (which would corrupt the caller's
  * Ring 3 `int_frame`); IRQ0 drives progress while `owner` polls via SYS_SIM_POLL. */
-int64_t sim_engine_start(const struct sim *in_sim, struct proc *owner)
+int64_t sim_engine_start(const struct sim *in_sim, struct proc *owner, uint64_t flags)
 {
-	if (!in_sim || !owner || s_state == SIM_STATE_RUNNING)
+	if (!in_sim || !owner)
 		return -1;
+
+	/* A new start while one is running replaces it: this is how a key pressed in SIMSO
+	 * cancels the live run. Only the process that started the run may do so. */
+	if (s_state == SIM_STATE_RUNNING) {
+		if (owner != s_owner)
+			return -1;
+		abort_running();
+	}
 
 	bool has_custom = false;
 	if (!ensure_workers(in_sim, &has_custom))
@@ -179,12 +198,15 @@ int64_t sim_engine_start(const struct sim *in_sim, struct proc *owner)
 	if (!sim_init(&s_sim))
 		return -1;
 
-	for (uint32_t i = 0; i < SIM_WIN_SLOTS; i++) {
+	/* Live pacing (SIM_START_LIVE) is requested by the caller. A fast run keeps the last
+	 * window frames, so the cards do not go blank. */
+	bool live = has_custom && (flags & SIM_START_LIVE);
+	for (uint32_t i = 0; live && i < SIM_WIN_SLOTS; i++) {
 		s_win_valid[i] = 0;
 		memset(s_win_fb[i], 0, sizeof(s_win_fb[i]));
 	}
 
-	s_irq_pace = has_custom ? 24U : 1U;
+	s_irq_pace = live ? 24U : 1U;
 	s_irq_subtick = 0;
 	s_active_slot = -1;
 	s_owner = owner;
@@ -262,6 +284,13 @@ struct proc *sim_engine_tick(void)
  * clear its slot and notify sim_core so burst == 0 tasks complete cleanly. */
 void sim_engine_on_proc_exit(struct proc *proc)
 {
+	if (proc && proc == s_owner) {
+		/* SIMSO quit (e.g. Esc) while a run was in progress: stop it, so the scheduler
+		 * never hands the CPU to a dead owner. */
+		if (s_state == SIM_STATE_RUNNING)
+			abort_running();
+		s_owner = NULL;
+	}
 	if (s_state != SIM_STATE_RUNNING || !proc)
 		return;
 	for (uint32_t i = 0; i < s_sim.n && i < s_worker_pool_count; i++) {

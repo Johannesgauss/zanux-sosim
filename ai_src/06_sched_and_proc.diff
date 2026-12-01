@@ -1,0 +1,286 @@
+diff --git a/src/arch/int/arch_proc.h b/src/arch/int/arch_proc.h
+index 1bc00a0..e521e1b 100644
+--- a/src/arch/int/arch_proc.h
++++ b/src/arch/int/arch_proc.h
+@@ -1,8 +1,13 @@
++#ifndef ARCH_INT_ARCH_PROC_H
++#define ARCH_INT_ARCH_PROC_H
++
+ #include "idt.h"
+ #include "arch/vmm.h"
+ #include "mem/pmm.h"
+ #include "util/alias.h"
+ #include "arch/gdt_macros.h"
++#include <stdbool.h>
++
+ struct arch_proc {
+ 	phy_t cr3;
+ 	struct int_frame intf;
+@@ -22,12 +27,104 @@ static inline void arch_proc_init(struct arch_proc *ctx)
+ 			pml4[i] = g_pml4[i];
+ 	}
+ 
+-	ctx->cr3 = virt_to_phy( pml4);
++	ctx->cr3 = virt_to_phy(pml4);
+ 	asm volatile ("mov %0, %%cr3;" :: "r"(ctx->cr3) :);
+ 	g_pml4 = pml4;
+ }
+ 
++/**
++ * @brief Clear all general-purpose registers in a process context.
++ *
++ * @param ctx Process architecture context to zero.
++ */
++static inline void arch_proc_zero_regs(struct arch_proc *ctx)
++{
++	ctx->intf.gp = (struct gp_regs){0};
++}
++
++/**
++ * @brief Initialize the hardware interrupt return frame for a new Ring 3 process.
++ *
++ * Aligns the initial stack top down to 16 bytes, enables interrupts (IF = 1)
++ * in RFLAGS, and sets the entry point RIP.
++ *
++ * @param ctx        Process architecture context to initialize.
++ * @param entry      Initial user-space instruction pointer.
++ * @param stack_base Base (lowest address) of the user stack allocation.
++ * @param stack_size Size of the user stack in bytes.
++ */
++static inline void arch_proc_setup_frame(struct arch_proc *ctx, virt_t entry, virt_t stack_base, size_t stack_size)
++{
++	ctx->intf.hw.rsp = (virt_array)(((uintptr_t)stack_base + stack_size) & ~0xFULL);
++	ctx->intf.hw.rflags = (1 << 9) | 0b10;
++	ctx->intf.hw.rip = entry;
++}
++
++/**
++ * @brief Capture the currently active page-table root (CR3).
++ *
++ * Pair with arch_addr_space_restore() when temporarily switching address spaces
++ * (e.g. while mapping pages for a newly created process inside a syscall).
++ *
++ * @return Physical address currently loaded in CR3.
++ */
++static inline phy_t arch_addr_space_save(void)
++{
++	phy_t cr3;
++	asm volatile ("mov %%cr3, %0;" : "=r"(cr3));
++	return cr3;
++}
++
++/**
++ * @brief Restore a previously saved address space (CR3 and g_pml4).
++ *
++ * @param cr3 Physical page-table root returned by arch_addr_space_save().
++ */
++static inline void arch_addr_space_restore(phy_t cr3)
++{
++	g_pml4 = phy_to_virt(cr3 & GET_PHY_ADDR);
++	asm volatile ("mov %0, %%cr3;" :: "r"(cr3) : "memory");
++}
++
++/**
++ * @brief Point the VMM's active PML4 pointer (g_pml4) at a process's page table.
++ *
++ * Called during context switch before assembly reloads CR3 so subsequent
++ * vmm_map() calls (e.g. sys_alloc) target the running process.
++ *
++ * @param ctx Architecture context of the process being switched in.
++ */
++static inline void arch_proc_sync_vmm(struct arch_proc *ctx)
++{
++	g_pml4 = phy_to_virt(ctx->cr3);
++}
++
+ static inline int in_user_mode(struct int_frame *intf)
+ {
+ 	return (uint64_t)intf->hw.cs == GDT_USER_CODE;
+ }
++
++/**
++ * @brief Save an interrupt frame into a process context if it came from Ring 3.
++ *
++ * @param ctx  Destination process architecture context.
++ * @param intf Interrupt frame captured on IRQ entry.
++ * @return true if the frame originated in user mode and was saved; false otherwise.
++ */
++static inline bool arch_proc_save_user_ctx(struct arch_proc *ctx, struct int_frame *intf)
++{
++	if (!in_user_mode(intf))
++		return false;
++	ctx->intf = *intf;
++	return true;
++}
++
++/**
++ * @brief Halt the CPU until the next enabled interrupt arrives.
++ */
++static inline void arch_halt(void)
++{
++	asm volatile ("hlt");
++}
++
++#endif // ARCH_INT_ARCH_PROC_H
+diff --git a/src/sched/proc.c b/src/sched/proc.c
+index bddec75..b50f374 100644
+--- a/src/sched/proc.c
++++ b/src/sched/proc.c
+@@ -1,7 +1,6 @@
+ #include "mem/kmalloc.h"
+ #include "util/alias.h"
+ #include "proc.h"
+-#include "test/test.h"
+ #include "proc_util.h"
+ //#include "drivers/gfx/print_text.h"
+ 
+@@ -9,12 +8,6 @@ struct proc *proc_hash_table[PROC_HASH_TABLE_SIZE] = {0};
+ ushort id_count = 0;
+ struct proc *current_proc = NULL;
+ 
+-void proc_tmp_setup()
+-{
+-	current_proc = proc_create(&foo, 5000, 5000);
+-	proc_create(&fizz, 5000, 5000);
+-}
+-
+ struct proc proc_inst(state_t state, virt_t ptr, size_t stack_size)
+ {
+ 	(void)ptr;
+@@ -27,7 +20,7 @@ struct proc proc_inst(state_t state, virt_t ptr, size_t stack_size)
+ 
+ 	proc.state = state;
+ 
+-	proc.ctx.intf.gp = (struct gp_regs) {0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0};
++	arch_proc_zero_regs(&proc.ctx);
+ 
+ 	return proc;
+ }
+@@ -44,10 +37,19 @@ void proc_kill(ushort id)
+ 	__proc_kill(proc);
+ }
+ 
++extern void kb_drain(void);
++
+ void proc_exit(int retvalue)
+ {
+ 	current_proc->retvalue = retvalue;
+ 	__proc_kill(current_proc);
++	struct proc *shell = hash_table_id_search(0);
++	if (shell && shell != current_proc && shell->state == PROC_BLOCK) {
++		// Drop keystrokes typed into the child (e.g. DOOM) so the shell
++		// doesn't replay them as commands.
++		kb_drain();
++		shell->state = PROC_READY;
++	}
+ }
+ 
+ void proc_suspend(ushort id)
+@@ -58,9 +60,7 @@ void proc_suspend(ushort id)
+ 
+ void proc_switch(struct int_frame *intf, ushort id_next)
+ {
+-	if (in_user_mode(intf)) {
+-		current_proc->ctx.intf = *intf;
+-	}
++	arch_proc_save_user_ctx(&current_proc->ctx, intf);
+ 
+ 	current_proc->state = PROC_READY;
+ 
+@@ -70,20 +70,28 @@ void proc_switch(struct int_frame *intf, ushort id_next)
+ 
+ struct proc *proc_create(virt_t ptr, size_t code_size, size_t stack_size)
+ {
++	phy_t saved_as = arch_addr_space_save();
++
+ 	struct proc *proc = kmalloc(sizeof(*proc));
+ 	*proc = proc_inst(PROC_READY, ptr, stack_size);
+ 
+ 	arch_proc_init(&proc->ctx);
+ 
+ 	proc->stack_base = usr_kmalloc(stack_size);
+-	proc->ctx.intf.hw.rsp = (virt_array)(((uintptr_t)proc->stack_base + stack_size) & ~0xFULL);
+-	proc->ctx.intf.hw.rflags = (1 << 9) | 0b10;
+ 	// Considering real programs, they will be loaded from storage, so this
+ 	// is just a dummy implementation anyway, so
+ 	// TODO! substitute this.
++	// Map flat binary at fixed USER_CODE_BASE (0x400000) in this process's cr3,
++	// plus 8 MiB of zero-initialized pages for .bss.
++	const uintptr_t user_code_base = 0x0000000000400000ULL;
++	size_t map_size = code_size + (8 * 1024 * 1024);
++	for (size_t off = 0; off < map_size; off += PAGE_SIZE) {
++		vmm_map((virt_t)(user_code_base + off));
++	}
++	arch_proc_setup_frame(&proc->ctx, (virt_t)user_code_base, proc->stack_base, stack_size);
++	memcpy((virt_t)user_code_base, ptr, code_size);
+ 
+-	proc->ctx.intf.hw.rip = usr_vmalloc(code_size);
+-	memcpy(proc->ctx.intf.hw.rip, ptr, code_size);
++	arch_addr_space_restore(saved_as);
+ 
+ 	// Add it into hash table
+ 	hash_table_id_insert(proc);
+@@ -91,12 +99,14 @@ struct proc *proc_create(virt_t ptr, size_t code_size, size_t stack_size)
+ 	return proc;
+ }
+ 
++volatile uint64_t g_timer_ticks = 0;
++
+ extern struct proc *proc_sched();
+ struct proc *proc_int(struct int_frame *intf)
+ {
++	g_timer_ticks++;
+ 	// TODO: I don't think this is the best solution!
+-	if (current_proc && in_user_mode(intf)) {
+-		current_proc->ctx.intf = *intf;
++	if (current_proc && arch_proc_save_user_ctx(&current_proc->ctx, intf)) {
+ 		if (current_proc->state == PROC_EXEC)
+ 			current_proc->state = PROC_READY;
+ 	}
+@@ -105,11 +115,12 @@ struct proc *proc_int(struct int_frame *intf)
+ 
+ 	if (!next) {
+ 		while (1) {
+-			asm volatile ("hlt");
++			arch_halt();
+ 		}
+ 	}
+ 	next->state = PROC_EXEC;
+ 	current_proc = next;
++	arch_proc_sync_vmm(&next->ctx);
+ 
+ 	return current_proc;
+ }
+diff --git a/src/sched/sched.c b/src/sched/sched.c
+index babfd4f..a80c0bc 100644
+--- a/src/sched/sched.c
++++ b/src/sched/sched.c
+@@ -1,14 +1,22 @@
+ #include "sched/proc.h"
+ #include "proc_util.h"
+ 
++#define SCHED_MAX_PROCS 64
++
+ // struct proc *current_proc = the current process
+ struct proc *proc_sched()
+ {
+-	if (!current_proc) return hash_table_id_search(0);
+-	struct proc *p0 = hash_table_id_search(0);
+-	struct proc *p1 = hash_table_id_search(1);
+-	if (current_proc->id == 0 && p1 && p1->state != PROC_DEAD) return p1;
+-	if (current_proc->id == 1 && p0 && p0->state != PROC_DEAD) return p0;
+-	if (current_proc->state != PROC_DEAD) return current_proc;
++	if (!current_proc)
++		return hash_table_id_search(0);
++
++	for (int step = 1; step <= SCHED_MAX_PROCS; step++) {
++		ushort id = (ushort)((current_proc->id + step) % SCHED_MAX_PROCS);
++		struct proc *p = hash_table_id_search(id);
++		if (p && p->state != PROC_DEAD && p->state != PROC_BLOCK)
++			return p;
++	}
++
++	if (current_proc->state != PROC_DEAD && current_proc->state != PROC_BLOCK)
++		return current_proc;
+ 	return NULL;
+ }
