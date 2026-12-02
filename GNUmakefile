@@ -403,9 +403,11 @@ $(DISK_IMG): user/shell/shell.c user/worker/worker.S user/simso/simso.c user/sim
 	mcopy -o -i $(DISK_IMG)@@$(DISK_PART_OFFSET) user/apps/PLASMA.BIN ::/
 	mcopy -o -i $(DISK_IMG)@@$(DISK_PART_OFFSET) user/simso/SIMSO.BIN ::/
 	mcopy -o -i $(DISK_IMG)@@$(DISK_PART_OFFSET) user/vim/VIM.BIN ::/
-	if [ -f "casos/caso1.json" ]; then mcopy -o -i $(DISK_IMG)@@$(DISK_PART_OFFSET) casos/caso1.json ::/CASO1.JSN; fi
-	if [ -f "casos/caso2.json" ]; then mcopy -o -i $(DISK_IMG)@@$(DISK_PART_OFFSET) casos/caso2.json ::/CASO2.JSN; fi
-	if [ -f "casos/caso3.json" ]; then mcopy -o -i $(DISK_IMG)@@$(DISK_PART_OFFSET) casos/caso3.json ::/CASO3.JSN; fi
+	for f in casos/*.json; do \
+		[ -f "$$f" ] || continue; \
+		base=$$(basename "$$f" .json | tr '[:lower:]' '[:upper:]' | cut -c1-8); \
+		mcopy -o -i $(DISK_IMG)@@$(DISK_PART_OFFSET) "$$f" "::/$$base.JSN"; \
+	done
 	if [ -f "user/doom/DOOM.BIN" ]; then mcopy -o -i $(DISK_IMG)@@$(DISK_PART_OFFSET) user/doom/DOOM.BIN ::/; fi
 	if [ -f "$(DOOM_DIR)/doom1.wad" ]; then mcopy -o -i $(DISK_IMG)@@$(DISK_PART_OFFSET) "$(DOOM_DIR)/doom1.wad" ::/DOOM1.WAD; fi
 	@for f in $(DISK_FILES); do \
