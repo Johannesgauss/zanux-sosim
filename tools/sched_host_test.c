@@ -1,6 +1,6 @@
 /* AI-generated: host-side unit harness exercising all SIMSO scheduling algorithms on built-in scenarios. */
 
-#include "sim.h"
+#include "sched/contract/sim.h"
 #include <stdio.h>
 #include <string.h>
 

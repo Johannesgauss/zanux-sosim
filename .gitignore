@@ -31,6 +31,7 @@
 
 # Caches and editor tooling
 /.cache/
+/.clangd
 /compile_commands.json
 
 # Bootloader binaries and firmware (downloaded at build time)

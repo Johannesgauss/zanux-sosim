@@ -1,6 +1,6 @@
 /* AI-generated: host-side smoke test that runs the baseline scenario and dumps render_gantt() to a P6 PPM file. */
 
-#include "sim.h"
+#include "sched/contract/sim.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

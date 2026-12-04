@@ -10,9 +10,19 @@ enum sim_engine_state {
 	SIM_STATE_DONE    = 2
 };
 
+/* Active simulation state and lifecycle flag (IDLE -> RUNNING -> DONE). */
 static struct sim s_sim;
 static volatile enum sim_engine_state s_state = SIM_STATE_IDLE;
+
+/* Ring 3 frontend process (SIMSO.BIN) that started the simulation and receives
+ * CPU back during idle/overhead ticks and once the run finishes. */
 static struct proc *s_owner = NULL;
+
+/* Reusable pool of real Ring 3 worker processes (one slot per simulated task):
+ * - s_worker_pool[i]: kernel PCB (`struct proc`) for task `i` (reused across runs).
+ * - s_worker_bin[i]:  FAT32 binary name currently loaded in slot `i` (e.g. "SORT.BIN" or "" for WORKER.BIN),
+ *                     so we only reload/recreate the process if the requested binary changed.
+ * - s_worker_pool_count: how many slots in `s_worker_pool[]` have been allocated so far. */
 static struct proc *s_worker_pool[SIM_MAX_TASKS] = {0};
 static char s_worker_bin[SIM_MAX_TASKS][16] = {{0}};
 static uint32_t s_worker_pool_count = 0;
@@ -281,8 +291,9 @@ struct proc *sim_engine_tick(void)
 }
 
 /* Hook called from proc_exit(): if a pooled Ring 3 worker exits on its own,
- * clear its slot and notify sim_core so burst == 0 tasks complete cleanly. */
-void sim_engine_on_proc_exit(struct proc *proc)
+ * clear its slot, notify sim_core so burst == 0 tasks complete cleanly, and
+ * return true so proc_exit() does not wake the shell while SIMSO is still open. */
+bool sim_engine_on_proc_exit(struct proc *proc)
 {
 	if (proc && proc == s_owner) {
 		/* SIMSO quit (e.g. Esc) while a run was in progress: stop it, so the scheduler
@@ -290,17 +301,20 @@ void sim_engine_on_proc_exit(struct proc *proc)
 		if (s_state == SIM_STATE_RUNNING)
 			abort_running();
 		s_owner = NULL;
+		return false;
 	}
-	if (s_state != SIM_STATE_RUNNING || !proc)
-		return;
-	for (uint32_t i = 0; i < s_sim.n && i < s_worker_pool_count; i++) {
+	if (!proc)
+		return false;
+	for (uint32_t i = 0; i < s_worker_pool_count; i++) {
 		if (s_worker_pool[i] == proc) {
 			s_worker_pool[i] = NULL;
 			s_worker_bin[i][0] = '\0';
-			sim_notify_exit(&s_sim, i);
-			return;
+			if (s_state == SIM_STATE_RUNNING && i < s_sim.n)
+				sim_notify_exit(&s_sim, i);
+			return true;
 		}
 	}
+	return false;
 }
 
 /* Copy a Ring 3 worker's live mini-window canvas into its kernel slot buffer. */

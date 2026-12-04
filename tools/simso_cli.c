@@ -1,8 +1,8 @@
 /* AI-generated: host-side SIMSO CLI runner supporting JSON inputs, step-by-step logs, and PPM Gantt export. */
 
 #define _POSIX_C_SOURCE 200809L
-#include "sim.h"
-#include "simso_json.h"
+#include "sched/contract/sim.h"
+#include "user/simso/simso_json.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>

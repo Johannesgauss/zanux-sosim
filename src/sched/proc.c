@@ -4,6 +4,7 @@
 #include "proc.h"
 #include "proc_util.h"
 //#include "drivers/gfx/print_text.h"
+#define USER_CODE_SPACE 0x0000000000400000ULL
 
 struct proc *proc_hash_table[PROC_HASH_TABLE_SIZE] = {0};
 ushort id_count = 0;
@@ -40,15 +41,17 @@ void proc_kill(ushort id)
 }
 
 extern void kb_drain(void);
-extern void sim_engine_on_proc_exit(struct proc *proc);
+extern bool sim_engine_on_proc_exit(struct proc *proc);
 
 /* Terminate the current Ring 3 process, notify the simulation engine if it was a
  * worker, and wake the blocked shell (PID 0) after draining stray child input. */
 void proc_exit(int retvalue)
 {
 	current_proc->retvalue = retvalue;
-	sim_engine_on_proc_exit(current_proc);
+	bool was_worker = sim_engine_on_proc_exit(current_proc);
 	__proc_kill(current_proc);
+	if (was_worker)
+		return;
 	struct proc *shell = hash_table_id_search(0);
 	if (shell && shell != current_proc && shell->state == PROC_BLOCK) {
 		// Drop keystrokes typed into the child (e.g. DOOM) so the shell
@@ -95,7 +98,7 @@ struct proc *proc_create_sized(virt_t ptr, size_t code_size, size_t bss_size, si
 	// TODO! substitute this.
 	// Map flat binary at fixed USER_CODE_BASE (0x400000) in this process's cr3,
 	// plus `bss_size` bytes of zero-initialized pages for .bss.
-	const uintptr_t user_code_base = 0x0000000000400000ULL;
+	const uintptr_t user_code_base = USER_CODE_SPACE;
 	size_t map_size = code_size + bss_size;
 	virt_array proc_pgd = phy_to_virt(proc->ctx.cr3 & GET_PHY_ADDR);
 	for (size_t off = 0; off < map_size; off += PAGE_SIZE) {

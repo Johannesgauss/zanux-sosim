@@ -1,5 +1,5 @@
 /* AI-generated: Scheduling policy stub for the team's custom/autoral algorithm (SIMSO contract). */
-#include "sim.h"
+#include "sched/contract/sim.h"
 
 /*
  * Autoral policy: "dynamic score".

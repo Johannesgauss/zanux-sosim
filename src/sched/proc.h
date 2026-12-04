@@ -5,7 +5,7 @@
 #include "util/alias.h"
 #include "arch/int/idt.h"
 #include "arch/int/arch_proc.h"
-#include "sim.h"
+#include "sched/contract/sim.h"
 #include <stddef.h>
 
 typedef enum {

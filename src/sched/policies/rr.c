@@ -1,5 +1,5 @@
 /* AI-generated: Reference Round-Robin (RR) scheduling policy implementation for the SIMSO contract. */
-#include "sim.h"
+#include "sched/contract/sim.h"
 
 /* Reference Round-Robin implementation using `user_data` as a FIFO enqueue timestamp. */
 int pick_rr(struct task *t, uint32_t n, int cur, uint32_t now, uint32_t q)

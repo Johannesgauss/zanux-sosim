@@ -8,7 +8,7 @@
 #ifndef SIMSO_JSON_H
 #define SIMSO_JSON_H
 
-#include "sim.h"
+#include "sched/contract/sim.h"
 #include <stdbool.h>
 #include <stddef.h>
 
