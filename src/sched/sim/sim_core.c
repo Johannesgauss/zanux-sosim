@@ -59,6 +59,8 @@ bool sim_init(struct sim *s)
 	return true;
 }
 
+/* Record one tick in the Gantt timeline arrays (`tl_kind` = bar color/event,
+ * `tl_task` = running task index 0..n-1, or -1 during idle/overhead). */
 static void record_tick(struct sim *s, enum tick_kind kind, int idx)
 {
 	if (s->now < SIM_MAX_TICKS) {
@@ -79,13 +81,16 @@ bool sim_step(struct sim *s, int *active_task)
 	if (!s || s->finished)
 		return false;
 
+	/* Stop immediately if every task has finished or the timeline buffer is full. */
 	if (s->done_count >= s->n || s->now >= SIM_MAX_TICKS) {
 		s->total_ticks = s->now;
 		s->finished = 1;
 		return false;
 	}
 
-	/* 1. Admit arriving tasks (`arrival <= now`). */
+	/* 1. Admit arriving tasks (`arrival <= now`).
+	 * Newly arrived tasks enter TASK_READY and get initial CFS vruntime = now * CFS_SCALE
+	 * so late arrivals do not unfairly starve tasks that have already been running. */
 	for (uint32_t i = 0; i < s->n; i++) {
 		if (s->tasks[i].state == TASK_PENDING && s->tasks[i].arrival <= s->now) {
 			s->tasks[i].state = TASK_READY;
@@ -93,13 +98,17 @@ bool sim_step(struct sim *s, int *active_task)
 		}
 	}
 
-	/* 2. Consume context-switch overhead ticks if active. */
+	/* 2. Consume remaining context-switch overhead ticks if a switch is in progress.
+	 * During overhead, `s->cur == -1` and the incoming task waits in `s->pending_next`.
+	 * Once `overhead_left` hits 0, promote `pending_next` into `s->cur` for the next tick. */
+	// useless for overhead = 1 (which is the default)
 	if (s->overhead_left > 0) {
 		record_tick(s, TICK_OVERHEAD, -1);
 		s->overhead_ticks++;
 		s->overhead_left--;
 		s->now++;
 		if (s->overhead_left == 0) {
+			/* Overhead finished: hand CPU over to the waiting task and reset its quantum slice. */
 			s->cur = s->pending_next;
 			s->pending_next = -1;
 			if (s->cur >= 0) {
@@ -110,10 +119,14 @@ bool sim_step(struct sim *s, int *active_task)
 		return true;
 	}
 
-	/* 3. Ask the selected algorithm who runs on tick `s->now`. */
+	/* 3. Ask the selected algorithm who runs on tick `s->now`.
+	 * If the policy returns -1 (no ready tasks) or an invalid/non-runnable index
+	 * (out of bounds, TASK_DONE, or not yet arrived TASK_PENDING), treat the CPU as idle. */
 	int next = dispatch_policy(s);
 	if (next < 0 || (uint32_t)next >= s->n ||
 	    s->tasks[next].state == TASK_DONE || s->tasks[next].state == TASK_PENDING) {
+		/* Defensive cleanup: if a task was still marked RUNNING, return it to READY. */
+		// useless, just ignore this if by now
 		if (s->cur >= 0 && s->tasks[s->cur].state == TASK_RUNNING) {
 			s->tasks[s->cur].state = TASK_READY;
 			s->tasks[s->cur].slice_used = 0;
@@ -126,19 +139,22 @@ bool sim_step(struct sim *s, int *active_task)
 	}
 
 	/* 4. Context switch detection & overhead.
-	 * A switch occurs whenever the selected task differs from `s->last`.
-	 * If the previous task was still TASK_RUNNING, count it as a preemption. */
-	if (s->last >= 0 && next != s->last) {
+	 * A context switch (with overhead) occurs only when preempting a task
+	 * that is still actively running (`s->cur >= 0` and `TASK_RUNNING`) in
+	 * favor of a different task (`next != s->cur`). When the previous task
+	 * already finished (`TASK_DONE`, so `s->cur == -1`) or the CPU was idle,
+	 * the next task starts directly with no context-switch overhead. */
+	if (s->cur >= 0 && next != s->cur && s->tasks[s->cur].state == TASK_RUNNING) {
 		s->ctx_switches++;
-		if (s->cur == s->last && s->tasks[s->last].state == TASK_RUNNING) {
-			s->tasks[s->last].state = TASK_READY;
-			s->tasks[s->last].slice_used = 0;
-			s->tasks[s->last].preemptions++;
-			s->total_preemptions++;
-		}
+		s->tasks[s->cur].state = TASK_READY;
+		s->tasks[s->cur].slice_used = 0;
+		s->tasks[s->cur].preemptions++;
+		s->total_preemptions++;
 		s->last = next;
 
 		if (s->overhead > 0) {
+			/* Spend the 1st overhead tick now and park `next` in `pending_next`
+			 * until the remaining (`overhead - 1`) overhead ticks finish. */
 			s->cur = -1;
 			s->pending_next = next;
 			s->overhead_left = s->overhead - 1;
@@ -146,6 +162,8 @@ bool sim_step(struct sim *s, int *active_task)
 			s->overhead_ticks++;
 			s->now++;
 			if (s->overhead_left == 0) {
+				/* Special case `overhead == 1`: overhead ends immediately after this tick,
+				 * so promote `pending_next` into `cur` so it executes on the next tick. */
 				s->cur = s->pending_next;
 				s->pending_next = -1;
 				s->tasks[s->cur].state = TASK_RUNNING;
@@ -153,9 +171,12 @@ bool sim_step(struct sim *s, int *active_task)
 			}
 			return true;
 		}
+		/* Zero overhead: switch directly into `next` and execute it in step 5 right away. */
 		s->cur = next;
 		s->tasks[next].slice_used = 0;
 	} else if (s->cur != next) {
+		/* No preemption/overhead: either the very first dispatch, resuming after
+		 * an idle gap, or starting the next task after the previous one finished. */
 		s->cur = next;
 		s->last = next;
 		s->tasks[next].slice_used = 0;
@@ -165,16 +186,18 @@ bool sim_step(struct sim *s, int *active_task)
 	struct task *t = &s->tasks[s->cur];
 	t->state = TASK_RUNNING;
 	if (t->start == 0xFFFFFFFFU)
-		t->start = s->now;
+		t->start = s->now; /* Record first execution tick (inicio). */
 
-	/* Record TICK_MISS when executing at or after the absolute deadline. */
+	/* Record TICK_MISS (gray) when executing at or after the absolute deadline, else TICK_EXEC (green). */
 	record_tick(s, (s->now >= t->deadline) ? TICK_MISS : TICK_EXEC, s->cur);
 	if (active_task)
 		*active_task = s->cur;
 
+	/* Fixed-burst tasks (`burst > 0`) count down; `burst == 0` runs until sys_exit() calls sim_notify_exit(). */
 	if (t->burst > 0)
 		t->remaining--;
 
+	/* Advance quantum counter (`slice_used`) and CFS fixed-point `vruntime` (integer weight, no FPU). */
 	t->slice_used++;
 	uint32_t prio = (t->priority > 0) ? t->priority : 1;
 	t->vruntime += prio * CFS_SCALE;
@@ -191,6 +214,7 @@ bool sim_step(struct sim *s, int *active_task)
 		s->cur = -1;
 	}
 
+	/* Re-check termination right after finishing a tick so `total_ticks` is exact. */
 	if (s->done_count >= s->n || s->now >= SIM_MAX_TICKS) {
 		s->total_ticks = s->now;
 		s->finished = 1;
