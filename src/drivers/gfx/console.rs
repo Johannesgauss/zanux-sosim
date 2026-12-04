@@ -178,6 +178,19 @@ pub extern "C" fn gfx_putc_color(c: u8, r: u8, g: u8, b: u8) {
             gfx_scroll_if_needed();
             return;
         }
+        if c == b'\r' {
+            (*cur).x = 0;
+            return;
+        }
+        if c == 0x08 {
+            if (*cur).x > 0 {
+                (*cur).x -= 1;
+            } else if (*cur).y > 0 && max_cols > 2 {
+                (*cur).y -= 1;
+                (*cur).x = max_cols - 2;
+            }
+            return;
+        }
 
         let fb_ptr = (*fb).address;
         let color = rust_fb_pixel(fb, r, g, b);
@@ -188,11 +201,14 @@ pub extern "C" fn gfx_putc_color(c: u8, r: u8, g: u8, b: u8) {
         for row in 0..8usize {
             let row_bits = glyph[row];
             for col in 0..8usize {
-                if (row_bits & (1u8 << col)) != 0 {
-                    let px = ((*cur).x as usize) * 8 + col;
-                    let py = ((*cur).y as usize) * 8 + row;
-                    core::ptr::write_volatile(fb_ptr.add(py * stride + px), color);
-                }
+                let pixel = if (row_bits & (1u8 << col)) != 0 {
+                    color
+                } else {
+                    0
+                };
+                let px = ((*cur).x as usize) * 8 + col;
+                let py = ((*cur).y as usize) * 8 + row;
+                core::ptr::write_volatile(fb_ptr.add(py * stride + px), pixel);
             }
         }
 

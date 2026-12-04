@@ -33,8 +33,11 @@ void gfx_scroll_if_needed(void);
  * @brief Print a single ASCII character to COM1 serial and the framebuffer.
  *
  * Always mirrors @p c to serial_putc(). If no framebuffer is available, falls
- * back to print_char(). Handles `\n` (newline + scroll) and wraps to the next
- * line at `max_cols - 1`. Glyphs are indexed with `c & 0x7F`.
+ * back to print_char(). Handles `\n` (newline + scroll), `\r` (carriage return),
+ * and `\b` (move cursor back one cell, wrapping to the previous row when at
+ * column 0), and wraps to the next line at `max_cols - 1`. Each 8x8 glyph cell
+ * paints both foreground pixels and black (0) background pixels so overwriting
+ * with `' '` erases cleanly. Glyphs are indexed with `c & 0x7F`.
  *
  * @param c ASCII character to print.
  * @param r Red channel intensity (0..255).
