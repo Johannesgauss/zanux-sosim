@@ -111,8 +111,11 @@ static void cmd_clear(void)
 /* Blocking line reader with local echo, backspace editing, and Ctrl+L redraw. */
 static size_t read_line(char *buf, size_t max_len)
 {
+	if (max_len == 0)
+		return 0;
+
 	size_t len = 0;
-	while (len + 1 < max_len) {
+	for (;;) {
 		char c = 0;
 		int64_t r = sys_read(0, &c, 1);
 		if (r <= 0)
@@ -136,7 +139,7 @@ static size_t read_line(char *buf, size_t max_len)
 			}
 			continue;
 		}
-		if (c >= 0x20 && c < 0x7F) {
+		if (c >= 0x20 && c < 0x7F && len + 1 < max_len) {
 			buf[len++] = c;
 			sys_write(1, &c, 1);
 		}
