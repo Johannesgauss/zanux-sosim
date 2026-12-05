@@ -2,6 +2,11 @@
 #include "sched/contract/sim.h"
 #include <stddef.h>
 
+static bool policy_uses_deadline(uint8_t alg)
+{
+	return alg == ALG_EDF || alg == ALG_AUTORAL;
+}
+
 static int dispatch_policy(struct sim *s)
 {
 	switch (s->alg) {
@@ -122,6 +127,11 @@ bool sim_step(struct sim *s, int *active_task)
 	/* 3. Ask the selected algorithm who runs on tick `s->now`.
 	 * If the policy returns -1 (no ready tasks) or an invalid/non-runnable index
 	 * (out of bounds, TASK_DONE, or not yet arrived TASK_PENDING), treat the CPU as idle. */
+	uint32_t edf_q = s->quantum ? s->quantum : 2U;
+	bool edf_quantum_expired = (s->alg == ALG_EDF && s->cur >= 0 &&
+	                            s->tasks[s->cur].state == TASK_RUNNING &&
+	                            s->tasks[s->cur].slice_used >= edf_q);
+
 	int next = dispatch_policy(s);
 	if (next < 0 || (uint32_t)next >= s->n ||
 	    s->tasks[next].state == TASK_DONE || s->tasks[next].state == TASK_PENDING) {
@@ -139,12 +149,14 @@ bool sim_step(struct sim *s, int *active_task)
 	}
 
 	/* 4. Context switch detection & overhead.
-	 * A context switch (with overhead) occurs only when preempting a task
-	 * that is still actively running (`s->cur >= 0` and `TASK_RUNNING`) in
-	 * favor of a different task (`next != s->cur`). When the previous task
-	 * already finished (`TASK_DONE`, so `s->cur == -1`) or the CPU was idle,
-	 * the next task starts directly with no context-switch overhead. */
-	if (s->cur >= 0 && next != s->cur && s->tasks[s->cur].state == TASK_RUNNING) {
+	 * A context switch (with overhead) occurs when preempting a task that is
+	 * still actively running (`s->cur >= 0` and `TASK_RUNNING`) in favor of a
+	 * different task (`next != s->cur`), or when an EDF quantum expires on a
+	 * still-running task (even if the same task keeps the earliest deadline).
+	 * When the previous task already finished (`TASK_DONE`, so `s->cur == -1`)
+	 * or the CPU was idle, the next task starts directly with no overhead. */
+	if (s->cur >= 0 && s->tasks[s->cur].state == TASK_RUNNING &&
+	    (next != s->cur || edf_quantum_expired)) {
 		s->ctx_switches++;
 		s->tasks[s->cur].state = TASK_READY;
 		s->tasks[s->cur].slice_used = 0;
@@ -188,8 +200,10 @@ bool sim_step(struct sim *s, int *active_task)
 	if (t->start == 0xFFFFFFFFU)
 		t->start = s->now; /* Record first execution tick (inicio). */
 
-	/* Record TICK_MISS (gray) when executing at or after the absolute deadline, else TICK_EXEC (green). */
-	record_tick(s, (s->now >= t->deadline) ? TICK_MISS : TICK_EXEC, s->cur);
+	/* Record TICK_MISS (gray) when executing at or after the absolute deadline, else TICK_EXEC (green).
+	 * FCFS and SJF ignore deadlines, so they always record TICK_EXEC. */
+	bool miss = policy_uses_deadline(s->alg) && (s->now >= t->deadline);
+	record_tick(s, miss ? TICK_MISS : TICK_EXEC, s->cur);
 	if (active_task)
 		*active_task = s->cur;
 
@@ -209,7 +223,7 @@ bool sim_step(struct sim *s, int *active_task)
 		t->finish = s->now;
 		t->turnaround = t->finish - t->arrival;
 		t->wait = t->turnaround - t->burst;
-		t->ok = (t->finish <= t->deadline) ? 1U : 0U;
+		t->ok = (!policy_uses_deadline(s->alg) || t->finish <= t->deadline) ? 1U : 0U;
 		s->done_count++;
 		s->cur = -1;
 	}
@@ -248,7 +262,7 @@ void sim_notify_exit(struct sim *s, uint32_t idx)
 	}
 	t->turnaround = (t->finish >= t->arrival) ? (t->finish - t->arrival) : 0;
 	t->wait = (t->turnaround >= t->burst) ? (t->turnaround - t->burst) : 0;
-	t->ok = (t->finish <= t->deadline) ? 1U : 0U;
+	t->ok = (!policy_uses_deadline(s->alg) || t->finish <= t->deadline) ? 1U : 0U;
 	s->done_count++;
 	if (s->cur == (int32_t)idx)
 		s->cur = -1;

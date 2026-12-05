@@ -154,6 +154,11 @@ static void draw_legend(uint32_t *fb, uint32_t w, uint32_t h, uint32_t x, uint32
 /* Final table: header + one row per task, starting at row y.
  * Rows are `pitch` px apart; at most max_rows rows are used, and if the tasks do not all
  * fit the last line reports how many are hidden. */
+static bool alg_uses_deadline(uint8_t alg)
+{
+	return alg == ALG_EDF || alg == ALG_AUTORAL;
+}
+
 static void draw_table(uint32_t *fb, uint32_t w, uint32_t h, const struct sim *s,
                        uint32_t y, uint32_t pitch, uint32_t max_rows, uint32_t vis)
 {
@@ -181,7 +186,10 @@ static void draw_table(uint32_t *fb, uint32_t w, uint32_t h, const struct sim *s
 		draw_text(fb, w, h, cx[0], ry, t->name, COL_TEXT);
 		draw_uint(fb, w, h, cx[1], ry, t->arrival,  COL_TEXT);
 		draw_uint(fb, w, h, cx[2], ry, t->burst,    COL_TEXT);
-		draw_uint(fb, w, h, cx[3], ry, t->deadline, COL_TEXT);
+		if (alg_uses_deadline(s->alg))
+			draw_uint(fb, w, h, cx[3], ry, t->deadline, COL_TEXT);
+		else
+			draw_text(fb, w, h, cx[3], ry, "-", COL_GRID);
 		draw_uint(fb, w, h, cx[4], ry, t->priority, COL_TEXT);
 		/* Step-by-step: show only what has happened within the first `vis` ticks. */
 		bool started  = (t->start != 0xFFFFFFFFU && t->start < vis);
@@ -194,8 +202,11 @@ static void draw_table(uint32_t *fb, uint32_t w, uint32_t h, const struct sim *s
 						draw_uint(fb, w, h, cx[6], ry, t->finish,     COL_TEXT);
 			draw_uint(fb, w, h, cx[7], ry, t->wait,       COL_TEXT);
 			draw_uint(fb, w, h, cx[8], ry, t->turnaround, COL_TEXT);
-			draw_text(fb, w, h, cx[9], ry, t->ok ? "SIM" : "NAO",
-			          t->ok ? COL_EXEC : COL_OVERHEAD);
+			if (alg_uses_deadline(s->alg))
+				draw_text(fb, w, h, cx[9], ry, t->ok ? "SIM" : "NAO",
+				          t->ok ? COL_EXEC : COL_OVERHEAD);
+			else
+				draw_text(fb, w, h, cx[9], ry, "-", COL_GRID);
 		} else {
 			for (uint32_t c = 6; c < 10; c++)
 				draw_text(fb, w, h, cx[c], ry, "-", COL_GRID);
@@ -311,14 +322,16 @@ void render_gantt(uint32_t *fb, uint32_t w, uint32_t h, const struct sim *s, uin
 		}
 	}
 
-	/* Absolute deadline markers. */
-	for (uint32_t i = 0; i < s->n; i++) {
-		uint32_t x = gx + s->tasks[i].deadline * tick_w;
-		if (x < gx + gw) {
-			uint32_t y0 = gy + i * row_h + 1;
-			draw_vline(fb, w, h, x, y0, y0 + row_h - 2, COL_DEADLINE);
-			if (x + 1 < gx + gw)
-				draw_vline(fb, w, h, x + 1, y0, y0 + row_h - 2, COL_DEADLINE);
+	/* Absolute deadline markers (hidden for policies without deadlines). */
+	if (alg_uses_deadline(s->alg)) {
+		for (uint32_t i = 0; i < s->n; i++) {
+			uint32_t x = gx + s->tasks[i].deadline * tick_w;
+			if (x < gx + gw) {
+				uint32_t y0 = gy + i * row_h + 1;
+				draw_vline(fb, w, h, x, y0, y0 + row_h - 2, COL_DEADLINE);
+				if (x + 1 < gx + gw)
+					draw_vline(fb, w, h, x + 1, y0, y0 + row_h - 2, COL_DEADLINE);
+			}
 		}
 	}
 
@@ -332,20 +345,28 @@ void render_gantt(uint32_t *fb, uint32_t w, uint32_t h, const struct sim *s, uin
 	/* Bottom panel: info line, summary, then the final table. */
 	draw_legend(fb, w, h, 48, gy + gh + 4);
 
-	/* Step-by-step: derive the counters from the first `vis` ticks of the timeline.
-	 * A context switch is a change of the running task between two owned ticks. */
-	uint32_t ctx_seen = 0, idle_seen = 0;
+	/* Step-by-step: derive idle and preemption/context-switch counters up to `vis`.
+	 * Only preemptions count as context switches (finishing a task does not). */
+	uint32_t ctx_seen = 0, idle_seen = 0, ov_seen = 0;
 	int last_task = -1;
 	for (uint32_t t = 0; t < vis && t < SIM_MAX_TICKS; t++) {
 		if (s->tl_kind[t] == TICK_IDLE)
 			idle_seen++;
+		else if (s->tl_kind[t] == TICK_OVERHEAD)
+			ov_seen++;
 		if (s->tl_task[t] >= 0 && (int)s->tl_task[t] != last_task) {
-			if (last_task >= 0)
+			if (last_task >= 0 &&
+			    (s->tasks[last_task].state != TASK_DONE || s->tasks[last_task].finish > t))
 				ctx_seen++;
 			last_task = s->tl_task[t];
 		}
 	}
-		fill_rect(fb, w, h, 16, by, w - 32, h - (by + PANEL_MARGIN), COL_PANEL);
+	if (vis >= total)
+		ctx_seen = s->ctx_switches;
+	else if (s->overhead > 0)
+		ctx_seen = (ov_seen + s->overhead - 1U) / s->overhead;
+
+	fill_rect(fb, w, h, 16, by, w - 32, h - (by + PANEL_MARGIN), COL_PANEL);
 	draw_text(fb, w, h, 24,  by + 8, "ALG:", COL_TEXT);
 	draw_text(fb, w, h, 64,  by + 8, (s->alg < ALG_COUNT) ? s_alg_names[s->alg] : "?", COL_EXEC);
 	draw_text(fb, w, h, 140, by + 8, "TICKS:", COL_TEXT);
