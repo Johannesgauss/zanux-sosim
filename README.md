@@ -1,8 +1,8 @@
 # Zanux Kernel & SIMSO
 
 An x86-64 hobby OS kernel written in C, Assembly, and Rust — featuring **SIMSO**, a discrete-event process scheduling simulator that schedules **real Ring 3 processes** on IRQ0 with live visual mini-windows, Gantt chart rendering, JSON test cases, and a host CLI.
-**Based on [zanux-kernel](https://github.com/Johannesgauss/zanux-kernel)**.
 ---
+**Based on [zanux-kernel](https://github.com/Johannesgauss/zanux-kernel)**.
 
 ## What Works
 
