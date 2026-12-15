@@ -171,7 +171,7 @@ def main():
                      "Paulo · Petra · Dante · João Vitor  —  Sistemas Operacionais (UFBA)")
 
     # Slide 2 (Roteiro)
-    replace_in_slide(prs.slides[1], "O que você vai saber no final", "Roteiro e Divisão da Apresentação")
+    replace_in_slide(prs.slides[1], "O que você vai saber no final", "Roteiro da Apresentação")
     replace_in_slide(prs.slides[1], "Regras do jogo", "Roteiro")
     replace_in_slide(
         prs.slides[1],
