@@ -172,11 +172,11 @@ def main():
 
     # Slide 2 (Roteiro)
     replace_in_slide(prs.slides[1], "O que você vai saber no final", "Roteiro e Divisão da Apresentação")
-    replace_in_slide(prs.slides[1], "Regras do jogo", "Divisão da Equipe")
+    replace_in_slide(prs.slides[1], "Regras do jogo", "Roteiro")
     replace_in_slide(
         prs.slides[1],
         "Cada slide tem UM conceito novo. Sempre: analogia → desenho → código real. Se algo não ficou claro, a gente para e volta.",
-        "Paulo: Kernel Zanux, contrato sim.h, sim_core e sim_engine  ·  Petra: políticas clássicas (FCFS..CFS)  ·  Dante: Autoral e UI SIMSO.BIN  ·  João Vitor: métricas, testes, VM e demo."
+        "Kernel Zanux → escalonamento → src/sched/ e políticas → sim_engine e SIMSO.BIN, fechando com memória virtual (bônus) e demonstração ao vivo."
     )
 
     # Slide 3 (Divisor 1)
