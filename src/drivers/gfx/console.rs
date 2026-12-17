@@ -1,4 +1,3 @@
-// AI-generated: Limine 32-bit framebuffer text console driver with COM1 serial mirroring.
 
 use crate::drivers::serial::serial_putc;
 use crate::ffi::gfx::print_char;

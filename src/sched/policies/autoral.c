@@ -1,4 +1,3 @@
-/* AI-generated: Scheduling policy stub for the team's custom/autoral algorithm (SIMSO contract). */
 #include "sched/contract/sim.h"
 
 /*

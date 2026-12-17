@@ -1,4 +1,3 @@
-/* AI-generated: public interface for the freestanding SIMSO JSON test-case parser. */
 
 /**
  * @file simso_json.h

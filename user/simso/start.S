@@ -1,4 +1,3 @@
-/* AI-generated: Ring 3 CRT0 entry stub for SIMSO.BIN. */
 
 .section .text.entry, "ax"
 .global _start

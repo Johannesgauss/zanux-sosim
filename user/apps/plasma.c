@@ -1,5 +1,4 @@
 /*
- * AI-generated: Ring 3 integer plasma-wave graphical demo for kernel-simso.
  * Generates an animated RGB interference pattern using a 64-entry sine LUT.
  */
 #include "syscall.h"

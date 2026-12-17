@@ -1,4 +1,3 @@
-/* AI-generated: 2D software rasterizer and UI widget implementation for Zanux Ring 3 apps and host previews. */
 
 #include <zgfx.h>
 #include <stdio.h>

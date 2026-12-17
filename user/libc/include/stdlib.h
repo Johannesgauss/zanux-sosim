@@ -1,4 +1,3 @@
-/* AI-generated: minimal freestanding stdlib declarations (heap, math, PRNG, exit) for Zanux Ring 3 libc. */
 
 #ifndef ZANUX_LIBC_STDLIB_H
 #define ZANUX_LIBC_STDLIB_H

@@ -1,4 +1,3 @@
-/* AI-generated: ATA PIO disk driver C FFI header (28-bit LBA, rep insw/outsw). */
 
 /**
  * @file ata.h

@@ -1,4 +1,3 @@
-/* AI-generated: Sound Blaster 16 8-bit 11025 Hz PCM audio driver via ISA DMA ch1 / IRQ 5. */
 
 /**
  * @file sb16.h

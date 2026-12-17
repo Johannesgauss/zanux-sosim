@@ -1,4 +1,3 @@
-/* AI-generated: Non-preemptive First-Come, First-Served (FCFS) scheduling policy reference implementation. */
 #include "sched/contract/sim.h"
 
 /* Keep the currently running task until completion; otherwise pick the ready

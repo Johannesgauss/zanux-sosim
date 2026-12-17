@@ -1,4 +1,3 @@
-/* AI-generated: Ring 3 SIMSO interactive scheduler UI, CLI parser, and live window compositor. */
 
 #include "syscall.h"
 #include "sched/contract/sim.h"

@@ -1,5 +1,4 @@
 /*
- * AI-generated: Ring 3 Conway's Game of Life graphical demo for kernel-simso.
  * Renders a toroidal cellular automaton to a 144x72 ARGB framebuffer and blits
  * to the compositor window (or full framebuffer fallback).
  */

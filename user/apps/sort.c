@@ -1,5 +1,4 @@
 /*
- * AI-generated: Ring 3 bubble-sort visualizer demo for kernel-simso.
  * Continuously shuffles and sorts 24 vertical bars on a 144x72 framebuffer.
  */
 #include "syscall.h"

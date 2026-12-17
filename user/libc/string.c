@@ -1,4 +1,3 @@
-/* AI-generated: freestanding memory and C-string routines for Zanux Ring 3 libc. */
 
 #include <string.h>
 #include <stdint.h>

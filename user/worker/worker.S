@@ -1,4 +1,3 @@
-/* AI-generated: minimal Ring 3 CPU-bound worker binary for kernel scheduler tests. */
 
 .section .text.entry, "ax"
 .global _start

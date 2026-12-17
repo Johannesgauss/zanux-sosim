@@ -1,4 +1,3 @@
-/* AI-generated: minimal freestanding stdlib (bump allocator, atoi, LCG PRNG, exit) for Zanux Ring 3 libc. */
 
 #include <stdlib.h>
 #include <string.h>

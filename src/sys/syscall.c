@@ -1,4 +1,3 @@
-/* AI-generated: Kernel syscall dispatch table mapping syscall numbers 0..18 to Ring 0 handler functions. */
 #include "sys/syscall.h"
 #include "sys/io.h"
 #include "sys/exec.h"

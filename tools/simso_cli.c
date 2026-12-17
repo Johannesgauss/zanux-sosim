@@ -1,4 +1,3 @@
-/* AI-generated: host-side SIMSO CLI runner supporting JSON inputs, step-by-step logs, and PPM Gantt export. */
 
 #define _POSIX_C_SOURCE 200809L
 #include "sched/contract/sim.h"

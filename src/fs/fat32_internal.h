@@ -1,4 +1,3 @@
-/* AI-generated: internal FAT32 geometry and helper declarations shared between fat32.c and fat32_write.c. */
 
 #ifndef FS_FAT32_INTERNAL_H
 #define FS_FAT32_INTERNAL_H

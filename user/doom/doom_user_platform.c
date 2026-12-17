@@ -1,5 +1,4 @@
 /*
- * AI-generated: Ring 3 platform glue for doomgeneric on kernel-simso.
  * Bridges framebuffer blitting, PS/2 scancode input, millisecond timing,
  * an 8-channel 11025 Hz PCM SFX mixer (Sound Blaster 16), and doom_user_main.
  */

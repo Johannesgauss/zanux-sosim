@@ -1,5 +1,4 @@
 /*
- * AI-generated: Freestanding Hardware OPL2/OPL3 MUS Music Driver for Doom on Zanux OS.
  */
 //
 // Freestanding Hardware OPL2/OPL3 MUS Music Driver for Doom on Zanux OS

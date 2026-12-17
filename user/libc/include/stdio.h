@@ -1,4 +1,3 @@
-/* AI-generated: minimal freestanding stdio declarations for Zanux Ring 3 libc. */
 
 #ifndef ZANUX_LIBC_STDIO_H
 #define ZANUX_LIBC_STDIO_H

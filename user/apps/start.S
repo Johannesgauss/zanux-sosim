@@ -1,4 +1,3 @@
-/* AI-generated: Ring 3 ELF entry stub for user-space demo apps. */
 .section .text.entry, "ax"
 .global _start
 .extern app_main

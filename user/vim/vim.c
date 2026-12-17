@@ -1,5 +1,4 @@
 /*
- * AI-generated: Ring 3 graphical Vim-like modal text editor for kernel-simso.
  * Renders a 640x400 framebuffer UI with a file browser sidebar, lightweight JSON
  * syntax highlighting, and NORMAL/INSERT/COMMAND/FILES modes.
  */

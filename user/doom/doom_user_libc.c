@@ -1,5 +1,4 @@
 /*
- * AI-generated: Freestanding minimal C standard library shim for Ring 3 DOOM on kernel-simso.
  * Provides bump-backed malloc/realloc, string/ctype/number utilities, an in-memory
  * WAD-backed stdio layer (fopen/fread/fseek/stat), vsnprintf/printf, and sscanf.
  */

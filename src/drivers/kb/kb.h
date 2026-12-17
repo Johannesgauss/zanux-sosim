@@ -1,4 +1,3 @@
-/* AI-generated: C FFI header for the PS/2 keyboard driver. */
 
 /**
  * @file kb.h

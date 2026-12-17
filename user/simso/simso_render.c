@@ -1,4 +1,3 @@
-/* AI-generated: 2D software Gantt chart and status-bar renderer for SIMSO (Ring 3 and host). */
 
 #include "sched/contract/sim.h"
 extern char font8x8_basic[128][8]; /* Provided by user/libc/zgfx.c */

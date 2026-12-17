@@ -1,4 +1,3 @@
-/* AI-generated: minimal freestanding stdio formatting and console output for Zanux Ring 3 libc. */
 
 #include <stdio.h>
 #include <stdint.h>

@@ -1,4 +1,3 @@
-/* AI-generated: Ring 3 ELF entry stub for the user-space vim editor. */
 .section .text.entry, "ax"
 .global _start
 .extern vim_main

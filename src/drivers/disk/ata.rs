@@ -1,4 +1,3 @@
-// AI-generated: Primary-bus ATA PIO disk driver (28-bit LBA) using rep insw/outsw.
 
 use crate::port::{inb, outb};
 

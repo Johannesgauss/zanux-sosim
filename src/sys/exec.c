@@ -1,4 +1,3 @@
-/* AI-generated: Ring 3 system call implementations (process spawn, user memory, FAT32 I/O, framebuffer blit, input, audio, and SIMSO bridge). */
 #include "sys/exec.h"
 #include "util/alias.h"
 #include "util/memory.h"

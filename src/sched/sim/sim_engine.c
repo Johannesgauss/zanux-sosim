@@ -1,4 +1,3 @@
-/* AI-generated: Kernel-side simulation engine bridging sim_core.c to real Ring 3 worker processes on IRQ0. */
 #include "sched/sim/sim_engine.h"
 #include "fs/fat32.h"
 #include "mem/kmalloc.h"

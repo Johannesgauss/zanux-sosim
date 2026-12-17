@@ -1,4 +1,3 @@
-/* AI-generated: Block layer using Limine RAM-disk module with ATA PIO fallback. */
 
 #include "drivers/disk/blk.h"
 #include "drivers/disk/ata.h"

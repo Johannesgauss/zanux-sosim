@@ -1,4 +1,3 @@
-/* AI-generated: Standard stream I/O syscalls (sys_write to framebuffer/COM1 console and non-blocking sys_read from PS/2 keyboard or COM1). */
 #include "sys/io.h"
 #include "util/alias.h"
 #include "drivers/gfx/console.h"

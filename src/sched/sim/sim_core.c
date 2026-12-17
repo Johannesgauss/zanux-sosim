@@ -1,4 +1,3 @@
-/* AI-generated: Shared discrete-tick scheduling engine compiled identically in both the Zanux kernel and host test harnesses. */
 #include "sched/contract/sim.h"
 #include <stddef.h>
 

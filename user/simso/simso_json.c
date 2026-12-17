@@ -1,4 +1,3 @@
-/* AI-generated: freestanding recursive-descent JSON parser for SIMSO test cases. */
 
 #include "simso_json.h"
 

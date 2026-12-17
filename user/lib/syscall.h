@@ -1,4 +1,3 @@
-/* AI-generated: x86-64 SYSCALL ABI numbers and inline user-space wrappers for Zanux Ring 3 programs. */
 
 #ifndef USER_LIB_SYSCALL_H
 #define USER_LIB_SYSCALL_H

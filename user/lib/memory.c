@@ -1,4 +1,3 @@
-/* AI-generated: freestanding byte-level memory routines for Ring 3 user programs. */
 
 #include <stddef.h>
 #include <stdint.h>

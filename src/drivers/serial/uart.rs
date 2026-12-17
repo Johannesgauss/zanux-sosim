@@ -1,4 +1,3 @@
-// AI-generated: Polling 16550/8250 UART COM1 serial output driver (port 0x3F8).
 
 use crate::port::{inb, outb};
 

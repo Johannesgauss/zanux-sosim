@@ -1,4 +1,3 @@
-/* AI-generated: UART COM1 serial driver C FFI header. */
 
 /**
  * @file uart.h

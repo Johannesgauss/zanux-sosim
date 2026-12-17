@@ -1,5 +1,4 @@
 /*
- * AI-generated: Ring 3 interactive mini-shell ("Zanux Mini-Shell") for kernel-simso.
  * Provides basic filesystem inspection (ls, cat), screen clearing, and ELF program
  * launching (simso, vim, doom, run) via kernel syscalls.
  */

@@ -1,4 +1,3 @@
-/* AI-generated: Standard stream file descriptors and I/O syscall declarations (sys_write, sys_read). */
 /**
  * @file io.h
  * @brief Standard stream I/O system calls (`sys_write`, `sys_read`).

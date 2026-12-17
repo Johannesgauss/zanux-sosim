@@ -1,6 +1,3 @@
-/* AI-generated: isolated FAT32 write support module (black-box, easy to replace later).
- * Handles FAT entry updates (mirrored across all FAT copies), cluster allocation/freeing,
- * and creating/overwriting 8.3 files in the root directory. */
 #include "drivers/disk/blk.h"
 #include "mem/kmalloc.h"
 #include "util/memory.h"
